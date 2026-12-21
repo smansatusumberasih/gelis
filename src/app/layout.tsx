@@ -22,8 +22,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "GELIS — Perpustakaan Digital SMAN 1 Sumberasih",
-    template: "%s | GELIS SMAN 1 Sumberasih",
+    default: "GELIS — Perpustakaan Digital SMA NEGERI 1 SUMBERASIH",
+    template: "%s | GELIS SMA NEGERI 1 SUMBERASIH",
   },
   description:
     "Gerakan Literasi Sekolah (GELIS) SMA Negeri 1 Sumberasih: katalog e-book, pembaca PDF, progres baca siswa, dan jurnal literasi.",

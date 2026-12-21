@@ -120,7 +120,7 @@ export function Navbar() {
               GELIS
             </span>
             <span className="block text-[11px] font-medium text-slate-500">
-              SMAN 1 Sumberasih
+              SMA NEGERI 1 SUMBERASIH
             </span>
           </div>
         </Link>
