@@ -172,11 +172,14 @@ export function CatalogClient({
           <p className="font-semibold">
             Gagal memuat katalog buku. Pastikan konfigurasi Supabase sudah benar.
           </p>
-          {error instanceof Error && error.message && (
-            <p className="mt-1 text-xs text-rose-600/90">
-              Detail: {error.message}
-            </p>
-          )}
+          <p className="mt-1 text-xs text-rose-600/90">
+            Detail:{" "}
+            {error instanceof Error
+              ? error.message
+              : typeof error === "object" && error !== null && "message" in error
+                ? String((error as { message: unknown }).message)
+                : JSON.stringify(error)}
+          </p>
         </div>
       ) : items.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
