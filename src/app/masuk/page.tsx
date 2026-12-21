@@ -66,8 +66,13 @@ export default function MasukPage() {
       const supabase = createClient();
 
       if (mode === "login") {
+        const rawIdentifier = email.trim();
+        const loginEmail = rawIdentifier.includes("@")
+          ? rawIdentifier
+          : `${rawIdentifier.toLowerCase()}@smansasihsmart.online`;
+
         const { error } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
+          email: loginEmail,
           password,
         });
         if (error) throw error;
@@ -210,14 +215,18 @@ export default function MasukPage() {
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
-              Email Sekolah / Pribadi
+              {mode === "login" ? "Email atau Username" : "Email Sekolah / Pribadi"}
             </label>
             <input
-              type="email"
+              type={mode === "login" ? "text" : "email"}
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="nama@smansasihsmart.online"
+              placeholder={
+                mode === "login"
+                  ? "admin atau nama@smansasihsmart.online"
+                  : "nama@smansasihsmart.online"
+              }
               className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none"
             />
           </div>
