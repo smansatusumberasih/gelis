@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -103,11 +104,17 @@ export function Navbar() {
         <Link
           href="/"
           prefetch={false}
-          className="flex items-center gap-2.5 text-slate-900"
+          className="flex items-center gap-2.5 text-slate-900 dark:text-slate-100"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-700 text-white shadow-sm">
-            <BookOpen className="h-5 w-5" />
-          </span>
+          <Image
+            src="/icons/logo-gelis.webp"
+            alt="Logo GELIS"
+            width={36}
+            height={36}
+            unoptimized
+            decoding="async"
+            className="h-9 w-9 rounded-xl object-contain"
+          />
           <div>
             <span className="block text-base font-bold leading-tight tracking-tight text-teal-800">
               GELIS

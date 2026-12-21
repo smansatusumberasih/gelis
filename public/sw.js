@@ -1,5 +1,9 @@
-const STATIC_CACHE = "gelis-static-v1";
-const STATIC_ASSETS = ["/icons/icon-192.svg", "/icons/icon-512.svg"];
+const STATIC_CACHE = "gelis-static-v2";
+const STATIC_ASSETS = [
+  "/icons/logo-gelis.webp",
+  "/icons/icon-192.webp",
+  "/icons/favicon-48.png",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

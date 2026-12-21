@@ -29,8 +29,11 @@ export const metadata: Metadata = {
     "Gerakan Literasi Sekolah (GELIS) SMA Negeri 1 Sumberasih: katalog e-book, pembaca PDF, progres baca siswa, dan jurnal literasi.",
   manifest: "/manifest.webmanifest",
   icons: {
-    icon: "/icons/icon-192.svg",
-    apple: "/icons/icon-192.svg",
+    icon: [
+      { url: "/icons/favicon-48.png", type: "image/png", sizes: "48x48" },
+      { url: "/icons/icon-192.webp", type: "image/webp", sizes: "192x192" },
+    ],
+    apple: "/icons/icon-192.webp",
   },
 };
 

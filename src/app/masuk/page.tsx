@@ -1,8 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, Loader2, LogIn, UserPlus } from "lucide-react";
+import { Loader2, LogIn, UserPlus } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { getMasterCache, setMasterCache } from "@/lib/cache/local-master";
 
@@ -109,9 +110,15 @@ export default function MasukPage() {
     <div className="mx-auto max-w-md py-6">
       <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-700 text-white">
-            <BookOpen className="h-6 w-6" />
-          </div>
+          <Image
+            src="/icons/logo-gelis.webp"
+            alt="Logo GELIS"
+            width={56}
+            height={56}
+            unoptimized
+            decoding="async"
+            className="mb-3 h-14 w-14 rounded-2xl object-contain"
+          />
           <h1 className="text-xl font-bold text-slate-900">
             {mode === "login" ? "Masuk ke GELIS" : "Daftar Akun Siswa"}
           </h1>
