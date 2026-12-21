@@ -363,6 +363,13 @@ create policy "pengaturan_admin_all"
   using ( private.is_admin() )
   with check ( private.is_admin() );
 
+-- Pastikan role anon & authenticated memiliki izin akses Data API (RLS tetap membatasi baris)
+grant usage on schema public to anon, authenticated;
+grant select on public.kategori, public.buku, public.jurnal_literasi, public.pengaturan_umum to anon, authenticated;
+grant select, insert, update, delete on public.profiles, public.progres_baca, public.bookmark, public.jurnal_literasi to authenticated;
+grant insert, update, delete on public.buku, public.kategori, public.pengaturan_umum to authenticated;
+notify pgrst, 'reload schema';
+
 -- ============================================================================
 -- STORAGE BUCKETS & POLICIES (Cover WebP & E-Book PDF Opsional)
 -- ============================================================================

@@ -169,7 +169,14 @@ export function CatalogClient({
         <CatalogSkeleton count={10} />
       ) : error ? (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center text-sm text-rose-700">
-          Gagal memuat katalog buku. Pastikan konfigurasi Supabase sudah benar.
+          <p className="font-semibold">
+            Gagal memuat katalog buku. Pastikan konfigurasi Supabase sudah benar.
+          </p>
+          {error instanceof Error && error.message && (
+            <p className="mt-1 text-xs text-rose-600/90">
+              Detail: {error.message}
+            </p>
+          )}
         </div>
       ) : items.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
