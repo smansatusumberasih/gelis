@@ -8,9 +8,9 @@ export function BookCard({ buku }: { buku: BukuKatalogItem }) {
     <Link
       href={`/buku/${buku.id}`}
       prefetch={false}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-all hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md"
+      className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-all hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-teal-700"
     >
-      <div className="relative aspect-[3/4] w-full overflow-hidden bg-slate-100">
+      <div className="relative aspect-[3/4] w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
         {buku.cover_url ? (
           <Image
             src={buku.cover_url}
@@ -41,14 +41,14 @@ export function BookCard({ buku }: { buku: BukuKatalogItem }) {
       </div>
 
       <div className="flex flex-1 flex-col p-3.5">
-        <h3 className="line-clamp-2 text-sm font-bold text-slate-900 group-hover:text-teal-700">
+        <h3 className="line-clamp-2 text-sm font-bold text-slate-900 group-hover:text-teal-700 dark:text-slate-100 dark:group-hover:text-teal-400">
           {buku.judul}
         </h3>
-        <p className="mt-1 line-clamp-1 text-xs text-slate-500">
+        <p className="mt-1 line-clamp-1 text-xs text-slate-500 dark:text-slate-400">
           {buku.penulis}
         </p>
 
-        <div className="mt-auto flex items-center justify-between pt-3 text-[11px] text-slate-500">
+        <div className="mt-auto flex items-center justify-between pt-3 text-[11px] text-slate-500 dark:text-slate-400">
           <span className="inline-flex items-center gap-1">
             <FileText className="h-3.5 w-3.5 text-slate-400" />
             {buku.jumlah_halaman > 0 ? `${buku.jumlah_halaman} hlm` : "E-Book"}

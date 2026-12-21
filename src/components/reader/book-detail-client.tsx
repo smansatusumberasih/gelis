@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatTanggalIndonesia } from "@/lib/utils/pdf-url";
+import { useToast } from "@/components/providers/toast-provider";
 import type { BukuDetail, JurnalLiterasi } from "@/types/database";
 
 // Lazy load komponen berat PDF Reader di sisi klien
@@ -41,6 +42,7 @@ export function BookDetailClient({
   buku,
   initialJurnals,
 }: BookDetailClientProps) {
+  const { showToast } = useToast();
   const [userId, setUserId] = useState<string | null>(null);
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [initialPage, setInitialPage] = useState(1);
@@ -87,7 +89,7 @@ export function BookDetailClient({
 
   async function toggleBookmark() {
     if (!userId) {
-      setFormMsg("Silakan masuk terlebih dahulu untuk menyimpan ke favorit.");
+      showToast("Silakan masuk terlebih dahulu untuk menyimpan favorit.", "info");
       return;
     }
 
@@ -99,11 +101,13 @@ export function BookDetailClient({
         .eq("user_id", userId)
         .eq("buku_id", buku.id);
       setIsBookmarked(false);
+      showToast("Dihapus dari daftar favorit.", "info");
     } else {
       await supabase
         .from("bookmark")
         .insert({ user_id: userId, buku_id: buku.id });
       setIsBookmarked(true);
+      showToast("Disimpan ke daftar favorit!", "success");
     }
   }
 
@@ -138,13 +142,15 @@ export function BookDetailClient({
       setIsiResensi("");
       setKutipan("");
       setRating(5);
+      showToast("Jurnal literasi berhasil dikirim!", "success");
       setFormMsg(
         "Jurnal literasi berhasil dikirim dan menunggu verifikasi pustakawan/guru."
       );
     } catch (err) {
-      setFormMsg(
-        err instanceof Error ? err.message : "Gagal menyimpan jurnal literasi."
-      );
+      const msg =
+        err instanceof Error ? err.message : "Gagal menyimpan jurnal literasi.";
+      setFormMsg(msg);
+      showToast(msg, "error");
     } finally {
       setSubmitting(false);
     }

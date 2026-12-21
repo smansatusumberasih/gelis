@@ -1,9 +1,15 @@
 import { Suspense } from "react";
 import { BookMarked, Sparkles } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { fetchAllKategori, fetchBukuCatalog } from "@/lib/queries/catalog";
+import {
+  fetchAllKategori,
+  fetchBukuCatalog,
+  fetchPopularBuku,
+} from "@/lib/queries/catalog";
 import { CatalogClient } from "@/components/catalog/catalog-client";
 import { CatalogSkeleton } from "@/components/catalog/catalog-skeleton";
+import { PopularShelf } from "@/components/catalog/popular-shelf";
+import { QuickResumeBanner } from "@/components/catalog/quick-resume-banner";
 import type { BukuKatalogItem, Kategori } from "@/types/database";
 
 export const dynamic = "force-dynamic";
@@ -12,26 +18,33 @@ async function KatalogContent() {
   let initialItems: BukuKatalogItem[] = [];
   let initialTotal = 0;
   let initialKategori: Kategori[] = [];
+  let popularItems: BukuKatalogItem[] = [];
 
   try {
     const supabase = await createServerSupabaseClient();
-    const [catalogRes, kategoriRes] = await Promise.all([
+    const [catalogRes, kategoriRes, popularRes] = await Promise.all([
       fetchBukuCatalog(supabase, { page: 1 }),
       fetchAllKategori(supabase),
+      fetchPopularBuku(supabase, 6),
     ]);
     initialItems = catalogRes.items;
     initialTotal = catalogRes.total;
     initialKategori = kategoriRes;
+    popularItems = popularRes;
   } catch {
     // Tetap render halaman dengan state kosong jika env Supabase belum diisi saat build/preview
   }
 
   return (
-    <CatalogClient
-      initialItems={initialItems}
-      initialTotal={initialTotal}
-      initialKategori={initialKategori}
-    />
+    <div className="space-y-6">
+      <QuickResumeBanner />
+      <PopularShelf items={popularItems} />
+      <CatalogClient
+        initialItems={initialItems}
+        initialTotal={initialTotal}
+        initialKategori={initialKategori}
+      />
+    </div>
   );
 }
 

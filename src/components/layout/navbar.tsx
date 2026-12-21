@@ -10,17 +10,21 @@ import {
   LogIn,
   LogOut,
   Menu,
+  Moon,
   NotebookPen,
   ShieldCheck,
+  Sun,
   X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { clearGelisLocalCache } from "@/lib/cache/local-master";
+import { useTheme } from "@/components/providers/theme-provider";
 import type { Profile } from "@/types/database";
 
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
+  const { theme, toggleTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -94,7 +98,7 @@ export function Navbar() {
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
         <Link
           href="/"
@@ -153,6 +157,19 @@ export function Navbar() {
 
         {/* Aksi Pengguna Desktop */}
         <div className="hidden items-center gap-2 md:flex">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label="Ubah tema terang atau gelap"
+            title={theme === "dark" ? "Mode Terang" : "Mode Gelap"}
+            className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            {theme === "dark" ? (
+              <Sun className="h-4 w-4 text-amber-400" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
+          </button>
           {!authChecked ? (
             <div className="h-9 w-24 animate-pulse rounded-lg bg-slate-100" />
           ) : profile ? (
@@ -188,15 +205,29 @@ export function Navbar() {
           )}
         </div>
 
-        {/* Tombol Menu Mobile */}
-        <button
-          type="button"
-          onClick={() => setMenuOpen((prev) => !prev)}
-          className="inline-flex items-center justify-center rounded-lg p-2 text-slate-600 hover:bg-slate-100 md:hidden"
-          aria-label="Buka menu navigasi"
-        >
-          {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+        {/* Tombol Tema & Menu Mobile */}
+        <div className="flex items-center gap-1 md:hidden">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label="Ubah tema terang atau gelap"
+            className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            {theme === "dark" ? (
+              <Sun className="h-5 w-5 text-amber-400" />
+            ) : (
+              <Moon className="h-5 w-5" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            className="inline-flex items-center justify-center rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            aria-label="Buka menu navigasi"
+          >
+            {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
 
       {/* Drawer Mobile */}

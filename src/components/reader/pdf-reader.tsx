@@ -17,6 +17,7 @@ import {
   saveLocalReadingProgress,
 } from "@/lib/cache/reading-progress-local";
 import { normalizePdfViewerUrl } from "@/lib/utils/pdf-url";
+import { useToast } from "@/components/providers/toast-provider";
 
 interface PdfReaderProps {
   bukuId: string;
@@ -37,6 +38,7 @@ export function PdfReader({
   initialPage,
   onClose,
 }: PdfReaderProps) {
+  const { showToast } = useToast();
   const totalHalaman = Math.max(1, totalHalamanDefault || 100);
   const [halaman, setHalaman] = useState<number>(() => {
     const local = getLocalReadingProgress(bukuId);
@@ -183,7 +185,10 @@ export function PdfReader({
             <>
               <button
                 type="button"
-                onClick={() => syncToSupabase(halaman)}
+                onClick={async () => {
+                  await syncToSupabase(halaman);
+                  showToast(`Progres halaman ${halaman} tersimpan.`, "success");
+                }}
                 className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-teal-600"
               >
                 <Save className="h-3.5 w-3.5" />
@@ -191,9 +196,10 @@ export function PdfReader({
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   handlePageChange(totalHalaman);
-                  syncToSupabase(totalHalaman, true);
+                  await syncToSupabase(totalHalaman, true);
+                  showToast("Selamat! Buku ditandai selesai dibaca.", "success");
                 }}
                 className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-emerald-600"
               >
