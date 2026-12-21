@@ -1,19 +1,29 @@
 -- ============================================================================
--- Katalog Lengkap 24 Buku Digital GELIS (3 Buku per Kategori x 8 Kategori)
--- SMA NEGERI 1 SUMBERASIH
+-- Seed Data 12 Buku Digital Siap Baca (Lokal & Legal) + Kategori Pendukung
+-- GELIS - SMA NEGERI 1 SUMBERASIH
 -- Jalankan di Supabase Dashboard -> SQL Editor -> New query
--- Aman dijalankan berulang (tidak menduplikasi judul yang sudah ada).
+-- Idempoten: aman dijalankan berulang tanpa duplikasi data.
 -- ============================================================================
 
+-- 1. Pastikan kategori pendukung tersedia (aman jika sudah ada)
+insert into public.kategori (nama, slug, deskripsi, ikon, warna, urutan)
+values
+  ('Pengembangan Diri & Motivasi', 'pengembangan-diri', 'Kebiasaan belajar efektif, manajemen waktu, dan kesehatan mental remaja.', 'Flame', '#d97706', 9),
+  ('Referensi & Keterampilan Belajar', 'referensi-belajar', 'Metode membaca kritis, teknik mencatat, dan panduan karya ilmiah.', 'BookOpen', '#0284c7', 10)
+on conflict (slug) do nothing;
+
+-- 2. Insert 12 buku digital siap baca dengan cover (/covers/*.svg) & PDF (/books/*.pdf)
 insert into public.buku (
   judul,
   penulis,
   penerbit,
   tahun_terbit,
+  isbn,
   kategori_id,
   kelas_target,
   jumlah_halaman,
   sinopsis,
+  cover_url,
   pdf_url,
   sumber_pdf,
   status,
@@ -24,320 +34,196 @@ select
   v.penulis,
   v.penerbit,
   v.tahun_terbit,
+  v.isbn,
   k.id,
   v.kelas_target,
   v.jumlah_halaman,
   v.sinopsis,
+  v.cover_url,
   v.pdf_url,
   'external',
   'tersedia',
   v.total_dibaca
 from (
   values
-    -- 1. Fiksi & Sastra
+    -- 1. Sastra & Fiksi (3 buku)
     (
-      'Sitti Nurbaya: Kasih Tak Sampai',
-      'Marah Rusli',
-      'Balai Pustaka',
-      1922,
+      'Jejak Aksara di Kaki Bromo',
+      'Rarasati Putri',
+      'Pustaka Smansasih',
+      2024,
+      '978-623-8101-01-4',
       'fiksi-sastra',
       'Semua',
-      272,
-      'Roman klasik sastra Indonesia yang mengangkat tema cinta, adat istiadat, dan kritik sosial pada masa kolonial di Minangkabau.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-      48
+      5,
+      'Kisah perjalanan dua sahabat SMA di Probolinggo yang menghidupkan kembali taman baca desa di lereng Gunung Bromo melalui kekuatan cerita dan gotong royong.',
+      '/covers/jejak-aksara-di-kaki-bromo.svg',
+      '/books/jejak-aksara-di-kaki-bromo.pdf',
+      64
     ),
     (
-      'Salah Asuhan',
-      'Abdul Muis',
-      'Balai Pustaka',
-      1928,
-      'fiksi-sastra',
-      'Kelas XI',
-      244,
-      'Kisah pergulatan batin Hanafi dalam menghadapi benturan budaya Timur dan Barat serta pencarian jati diri bangsa.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-      35
-    ),
-    (
-      'Antologi Puisi & Cerpen Remaja Smansasih',
-      'Tim Literasi SMA Negeri 1 Sumberasih',
+      'Antologi Puisi Senja Probolinggo',
+      'Tim Sastra Smansasih',
       'Pustaka Smansasih',
       2025,
+      '978-623-8101-02-1',
       'fiksi-sastra',
       'Semua',
-      120,
-      'Kumpulan karya sastra pilihan siswa SMA Negeri 1 Sumberasih bertema persahabatan, semangat belajar, dan cinta lingkungan.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-      62
+      5,
+      'Kumpulan puisi karya pelajar tentang alam pesisir utara, angin gending, persahabatan di bangku sekolah, dan cita-cita generasi muda.',
+      '/covers/antologi-puisi-senja-probolinggo.svg',
+      '/books/antologi-puisi-senja-probolinggo.pdf',
+      52
+    ),
+    (
+      'Hikayat Penjaga Lentera Ilmu',
+      'Bagus Prakoso',
+      'Balai Aksara Nusantara',
+      2023,
+      '978-623-8101-03-8',
+      'fiksi-sastra',
+      'Kelas X',
+      5,
+      'Cerita inspiratif bertema petualangan pelajar dalam memecahkan teka-teki manuskrip kuno di perpustakaan tua yang mengajarkan nilai kejujuran dan ketekunan.',
+      '/covers/hikayat-penjaga-lentera-ilmu.svg',
+      '/books/hikayat-penjaga-lentera-ilmu.pdf',
+      47
     ),
 
-    -- 2. Bahasa & Literasi
+    -- 2. Sejarah & Kebangsaan (2 buku)
     (
-      'Cerdas Cergas Berbahasa dan Bersastra Indonesia Kelas X',
-      'Fadillah Tri Aulia & Sefi Indra Gumilar',
-      'Kemendikbudristek',
-      2021,
-      'bahasa-literasi',
-      'Kelas X',
-      248,
-      'Buku teks utama Bahasa Indonesia Kurikulum Merdeka untuk melatih kemampuan menyimak, membaca kritis, dan menulis teks laporan observasi, anekdot, hingga puisi.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-      54
-    ),
-    (
-      'Cerdas Cergas Berbahasa dan Bersastra Indonesia Kelas XI',
-      'Heny Marwati & K. Waskitaningtyas',
-      'Kemendikbudristek',
-      2021,
-      'bahasa-literasi',
-      'Kelas XI',
-      232,
-      'Pendalaman teks argumentasi, berita aktual, karya ilmiah, dan apresiasi drama serta puisi Indonesia modern.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-      31
-    ),
-    (
-      'Bahasa Inggris: Work in Progress Kelas X',
-      'Budi Hermawan, Dwi Haryanti, Nining Suryaningsih',
-      'Kemendikbudristek',
-      2022,
-      'bahasa-literasi',
-      'Kelas X',
-      208,
-      'Pengembangan literasi Bahasa Inggris melalui teks deskriptif, recount, naratif, dan prosedur berbasis konteks kehidupan remaja.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-      41
-    ),
-
-    -- 3. IPA & Sains
-    (
-      'Ilmu Pengetahuan Alam untuk SMA Kelas X',
-      'Ayuk Ratna Puspaningsih, Elizabeth Tjahjadarmawan, Niken Resminingpuri Krisdianti',
-      'Kemendikbudristek',
-      2021,
-      'ipa-sains',
-      'Kelas X',
-      264,
-      'Membahas pengukuran, virus dan peranannya, kimia hijau, hukum dasar kimia, serta pemanasan global berbasis inkuiri ilmiah.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-      58
-    ),
-    (
-      'Biologi untuk SMA/MA Kelas XI',
-      'Rini Solihat, Eris Rustandi, Wandi Herpiandi, Zamzam Nursani',
-      'Kemendikbudristek',
-      2022,
-      'ipa-sains',
-      'Kelas XI',
-      280,
-      'Mengulas struktur sel, transpor membran, jaringan tumbuhan, sistem gerak, sirkulasi, respirasi, dan pertahanan tubuh.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-      29
-    ),
-    (
-      'Fisika untuk SMA/MA Kelas XII',
-      'Lia Laela Sarah & Irma Rahma Suwarma',
-      'Kemendikbudristek',
-      2022,
-      'ipa-sains',
-      'Kelas XII',
-      256,
-      'Membahas listrik statis, listrik dinamis, medan magnet, induksi elektromagnetik, fisika modern, dan teknologi digital.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-      24
-    ),
-
-    -- 4. Matematika
-    (
-      'Matematika untuk SMA/SMK Kelas X',
-      'Dicky Susanto, Theja Kurniawan, Savitri K. Sihombing',
-      'Kemendikbudristek',
-      2021,
-      'matematika',
-      'Kelas X',
-      272,
-      'Membahas eksponen, logaritma, barisan dan deret, vektor, trigonometri dasar, sistem persamaan linear, serta statistika.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-      45
-    ),
-    (
-      'Matematika Tingkat Lanjut SMA Kelas XI',
-      'Al Azhari Masta, Yosep Dwi Kristanto, Muhammad Taqiyuddin',
-      'Kemendikbudristek',
-      2021,
-      'matematika',
-      'Kelas XI',
-      288,
-      'Pengayaan bilangan kompleks, polinomial, matriks, transformasi geometri, serta fungsi dan pemodelannya.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-      22
-    ),
-    (
-      'Matematika untuk SMA/SMK Kelas XII',
-      'Mohammad Tohir, Ahmad Choirul Anam, Ibnu Taufiq',
-      'Kemendikbudristek',
-      2022,
-      'matematika',
-      'Kelas XII',
-      224,
-      'Membahas transformasi fungsi, busur dan juring lingkaran, kombinatorik, serta peluang kejadian majemuk.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-      27
-    ),
-
-    -- 5. IPS & Sejarah
-    (
-      'Ilmu Pengetahuan Sosial untuk SMA Kelas X',
-      'Sari Oktafiana, Efvinggo Fasya Jaya, M. Nursa''ban',
-      'Kemendikbudristek',
-      2021,
-      'ips-sejarah',
-      'Kelas X',
-      312,
-      'Integrasi kajian Sejarah, Sosiologi, Ekonomi, dan Geografi untuk memahami dinamika masyarakat dan lingkungan Indonesia.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-      33
-    ),
-    (
-      'Sejarah untuk SMA/SMK Kelas XI',
-      'Martina Safitry, Indah Wahyu Puji Utami, Zein Ilyas',
-      'Kemendikbudristek',
-      2021,
+      'Jejak Pergerakan Pemuda Nusantara',
+      'Drs. Hendra Wijaya',
+      'Cakrawala Sejarah',
+      2023,
+      '978-623-8102-01-1',
       'ips-sejarah',
       'Kelas XI',
-      216,
-      'Mengulas kolonialisme, perlawanan bangsa Indonesia, pergerakan nasional, hingga pendudukan Jepang dan proklamasi kemerdekaan.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
+      5,
+      'Mengulas peran strategis pelajar dan organisasi pemuda sejak 1908 hingga Sumpah Pemuda 1928 dalam merajut persatuan bangsa Indonesia.',
+      '/covers/jejak-pergerakan-pemuda-nusantara.svg',
+      '/books/jejak-pergerakan-pemuda-nusantara.pdf',
+      38
+    ),
+    (
+      'Wawasan Pancasila dan Kewargaan Digital',
+      'Siti Aminah, M.Pd.',
+      'Pustaka Civic Edu',
+      2024,
+      '978-623-8102-02-8',
+      'ips-sejarah',
+      'Semua',
+      5,
+      'Panduan praktis mengamalkan nilai-nilai Pancasila, etika berinternet, serta sikap toleran di tengah masyarakat multikultural.',
+      '/covers/wawasan-pancasila-dan-kewargaan-digital.svg',
+      '/books/wawasan-pancasila-dan-kewargaan-digital.pdf',
+      43
+    ),
+
+    -- 3. Sains & Teknologi (3 buku)
+    (
+      'Algoritma dan Logika Pemrograman Dasar',
+      'Rizky Pratama, S.Kom.',
+      'Tekno Edukasi',
+      2024,
+      '978-623-8103-01-8',
+      'teknologi-informatika',
+      'Kelas X',
+      5,
+      'Pengenalan berpikir komputasional, penyusunan diagram alir, struktur percabangan, perulangan, serta penerapan algoritma dalam kehidupan sehari-hari.',
+      '/covers/algoritma-dan-logika-pemrograman-dasar.svg',
+      '/books/algoritma-dan-logika-pemrograman-dasar.pdf',
+      71
+    ),
+    (
+      'Ekosistem Hijau dan Transisi Energi',
+      'Dr. Lestari Handayani',
+      'Sains Nusantara',
+      2024,
+      '978-623-8103-02-5',
+      'ipa-sains',
+      'Kelas XI',
+      5,
+      'Membahas prinsip fisika dan biologi di balik energi surya, angin, pengelolaan sampah sekolah, dan mitigasi perubahan iklim global.',
+      '/covers/ekosistem-hijau-dan-transisi-energi.svg',
+      '/books/ekosistem-hijau-dan-transisi-energi.pdf',
       39
     ),
     (
-      'Ekonomi untuk SMA Kelas XII',
-      'Aisyah Nurjanah & Yeni Fitriani',
-      'Kemendikbudristek',
-      2022,
-      'ips-sejarah',
-      'Kelas XII',
-      208,
-      'Membahas pertumbuhan dan pembangunan ekonomi, ekonomi internasional, APBN/APBD, serta akuntansi perusahaan.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-      19
-    ),
-
-    -- 6. Teknologi & Informatika
-    (
-      'Informatika untuk SMA Kelas X',
-      'Mushthofa, Wahyono, Auzi Asfarian, Dean Apriana Ramadhan',
-      'Kemendikbudristek',
-      2021,
-      'teknologi-informatika',
-      'Kelas X',
-      264,
-      'Pengantar berpikir komputasional, teknologi informasi, sistem komputer, jaringan internet, analisis data, dan algoritma bahasa C.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-      51
-    ),
-    (
-      'Informatika untuk SMA Kelas XI',
-      'Auzi Asfarian, Adi Mulyanto, Budiman Putra',
-      'Kemendikbudristek',
-      2021,
-      'teknologi-informatika',
-      'Kelas XI',
-      248,
-      'Membahas strategi algoritmik dan pemrograman, berpikir kritis dampak sosial informatika, serta rekayasa perangkat lunak.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-      28
-    ),
-    (
-      'Literasi Digital & Keamanan Siber Pelajar',
-      'Tim Pengembang Literasi Digital',
-      'Kemendikbudristek',
-      2023,
+      'Mengenal Kecerdasan Buatan Secara Bijak',
+      'Fajar Nugroho, M.T.',
+      'Tekno Edukasi',
+      2025,
+      '978-623-8103-03-2',
       'teknologi-informatika',
       'Semua',
-      144,
-      'Panduan praktis menjaga privasi data pribadi, mengenali hoaks, etika bermedia sosial, dan pemanfaatan AI secara bijak.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
+      5,
+      'Penjelasan mudah mengenai cara kerja machine learning, kecerdasan buatan generatif, serta etika akademik penggunaannya bagi pelajar SMA.',
+      '/covers/mengenal-kecerdasan-buatan-secara-bijak.svg',
+      '/books/mengenal-kecerdasan-buatan-secara-bijak.pdf',
+      68
+    ),
+
+    -- 4. Pengembangan Diri & Motivasi (2 buku)
+    (
+      'Kebiasaan Kecil Prestasi Besar',
+      'Nadia Kusuma',
+      'Inspirasi Pelajar',
+      2024,
+      '978-623-8104-01-5',
+      'pengembangan-diri',
+      'Semua',
+      5,
+      'Strategi membangun konsistensi belajar 15 menit per hari, mengelola rasa malas, dan merancang target pribadi pelajar SMA.',
+      '/covers/kebiasaan-kecil-prestasi-besar.svg',
+      '/books/kebiasaan-kecil-prestasi-besar.pdf',
+      59
+    ),
+    (
+      'Manajemen Waktu dan Kesehatan Mental Remaja',
+      'Dr. Ratna Sari, M.Psi.',
+      'Inspirasi Pelajar',
+      2025,
+      '978-623-8104-02-2',
+      'pengembangan-diri',
+      'Semua',
+      5,
+      'Panduan menyeimbangkan tugas sekolah, kegiatan organisasi, waktu istirahat, dan pengelolaan stres secara sehat bagi siswa SMA.',
+      '/covers/manajemen-waktu-dan-kesehatan-mental-remaja.svg',
+      '/books/manajemen-waktu-dan-kesehatan-mental-remaja.pdf',
       44
     ),
 
-    -- 7. Agama & Budi Pekerti
+    -- 5. Referensi & Keterampilan Belajar (2 buku)
     (
-      'Pendidikan Agama Islam dan Budi Pekerti Kelas X',
-      'Ahmad Taufik & Nurwastuti Setyowati',
-      'Kemendikbudristek',
-      2021,
-      'agama-budi-pekerti',
-      'Kelas X',
-      296,
-      'Pembinaan akhlak mulia, etika pergaulan remaja, literasi keagamaan yang moderat, dan keteladanan dalam kehidupan bermasyarakat.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-      37
-    ),
-    (
-      'Pendidikan Pancasila untuk SMA/MA Kelas XI',
-      'Tedi Kholiludin, Sri Untari, Abdurrachman',
-      'Kemendikbudristek',
+      'Teknik Membaca Kritis dan Mencatat Efektif',
+      'Prof. Bambang Suryadi',
+      'Akademika Belajar',
       2023,
-      'agama-budi-pekerti',
-      'Kelas XI',
-      200,
-      'Menghayati nilai-nilai Pancasila dalam kehidupan bernegara, demokrasi, hak asasi manusia, dan kebinekaan global.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-      25
-    ),
-    (
-      'Pendidikan Karakter & Etika Pelajar Nusantara',
-      'Pusat Penguatan Karakter',
-      'Kemendikbudristek',
-      2022,
-      'agama-budi-pekerti',
+      '978-623-8105-01-2',
+      'referensi-belajar',
       'Semua',
-      160,
-      'Refleksi nilai gotong royong, integritas, kemandirian, dan toleransi sebagai pelajar Pancasila di era digital.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-      30
+      5,
+      'Menguasai metode SQ3R, teknik mencatat Cornell, dan pemetaan pikiran (mind mapping) untuk memahami buku pelajaran lebih cepat.',
+      '/covers/teknik-membaca-kritis-dan-mencatat-efektif.svg',
+      '/books/teknik-membaca-kritis-dan-mencatat-efektif.pdf',
+      55
     ),
-
-    -- 8. Persiapan SNBT & Olimpiade
     (
-      'Panduan Strategis Literasi & Penalaran SNBT',
-      'Tim Pembina Akademik SMAN 1 Sumberasih',
-      'Pustaka Smansasih',
-      2025,
-      'persiapan-snbt',
+      'Panduan Riset Mini dan Menulis Karya Ilmiah',
+      'Dr. Eko Prasetyo',
+      'Akademika Belajar',
+      2024,
+      '978-623-8105-02-9',
+      'referensi-belajar',
       'Kelas XII',
-      180,
-      'Kumpulan strategi membaca cepat, penalaran umum, pemahaman bacaan dan menulis, serta latihan soal terarah untuk persiapan SNBT.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-      67
-    ),
-    (
-      'Penalaran Matematika & Kuantitatif UTBK-SNBT',
-      'Tim Olimpiade Matematika SMA',
-      'Pustaka Smansasih',
-      2025,
-      'persiapan-snbt',
-      'Kelas XII',
-      196,
-      'Kumpulan soal HOTS penalaran matematika kontekstual, aljabar, geometri, dan statistika beserta pembahasan langkah demi langkah.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-      49
-    ),
-    (
-      'Pembinaan Olimpiade Sains Nasional (OSN) Bidang Informatika & Sains',
-      'Tim Pembina OSN Smansasih',
-      'Pustaka Smansasih',
-      2025,
-      'persiapan-snbt',
-      'Semua',
-      210,
-      'Materi dasar logika kombinatorika, pemecahan masalah algoritmik, serta metode riset ilmiah untuk persiapan OSN tingkat kabupaten hingga nasional.',
-      'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-      34
+      5,
+      'Langkah praktis merumuskan masalah penelitian, mencari referensi kredibel, menyusun kutipan bebas plagiarisme, dan menulis makalah ilmiah SMA.',
+      '/covers/panduan-riset-mini-dan-menulis-karya-ilmiah.svg',
+      '/books/panduan-riset-mini-dan-menulis-karya-ilmiah.pdf',
+      41
     )
-) as v(judul, penulis, penerbit, tahun_terbit, kategori_slug, kelas_target, jumlah_halaman, sinopsis, pdf_url, total_dibaca)
+) as v(judul, penulis, penerbit, tahun_terbit, isbn, kategori_slug, kelas_target, jumlah_halaman, sinopsis, cover_url, pdf_url, total_dibaca)
 join public.kategori k on k.slug = v.kategori_slug
 where not exists (
   select 1 from public.buku b where b.judul = v.judul
