@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Next.js & Build Outputs
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment Variables
+.env
+.env.*
+!.env.example
+
+# Vercel & Supabase Local
+.vercel/
+supabase/.temp/
+supabase/.branches/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Prompt / Scratch Files
+prompt-*.txt
+jetski-prompt-*.txt

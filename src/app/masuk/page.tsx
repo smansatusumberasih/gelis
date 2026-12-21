@@ -1,0 +1,258 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { BookOpen, Loader2, LogIn, UserPlus } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { getMasterCache, setMasterCache } from "@/lib/cache/local-master";
+
+const DEFAULT_KELAS = [
+  "X-1", "X-2", "X-3", "X-4", "X-5", "X-6", "X-7", "X-8",
+  "XI-1", "XI-2", "XI-3", "XI-4", "XI-5", "XI-6", "XI-7", "XI-8",
+  "XII-1", "XII-2", "XII-3", "XII-4", "XII-5", "XII-6", "XII-7", "XII-8",
+];
+
+export default function MasukPage() {
+  const router = useRouter();
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [namaLengkap, setNamaLengkap] = useState("");
+  const [nisNip, setNisNip] = useState("");
+  const [kelas, setKelas] = useState("X-1");
+  const [daftarKelas, setDaftarKelas] = useState<string[]>(DEFAULT_KELAS);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const cached = getMasterCache<string[]>("daftar_kelas");
+    if (cached && cached.length > 0) {
+      Promise.resolve().then(() => {
+        if (active) setDaftarKelas(cached);
+      });
+      return () => {
+        active = false;
+      };
+    }
+
+    const supabase = createClient();
+    supabase
+      .from("pengaturan_umum")
+      .select("nilai")
+      .eq("kunci", "daftar_kelas")
+      .maybeSingle()
+      .then(({ data }) => {
+        if (active && Array.isArray(data?.nilai) && data.nilai.length > 0) {
+          const list = data.nilai as string[];
+          setDaftarKelas(list);
+          setMasterCache("daftar_kelas", list);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    try {
+      const supabase = createClient();
+
+      if (mode === "login") {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+        if (error) throw error;
+        router.push("/");
+        router.refresh();
+      } else {
+        const { error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: {
+            data: {
+              nama_lengkap: namaLengkap.trim(),
+              nis_nip: nisNip.trim(),
+              kelas,
+            },
+          },
+        });
+        if (error) throw error;
+        setSuccessMsg(
+          "Pendaftaran berhasil! Silakan cek email untuk verifikasi atau langsung masuk jika verifikasi otomatis nonaktif."
+        );
+        setMode("login");
+      }
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Terjadi kesalahan saat autentikasi."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-md py-6">
+      <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-700 text-white">
+            <BookOpen className="h-6 w-6" />
+          </div>
+          <h1 className="text-xl font-bold text-slate-900">
+            {mode === "login" ? "Masuk ke GELIS" : "Daftar Akun Siswa"}
+          </h1>
+          <p className="mt-1 text-xs text-slate-500">
+            Perpustakaan Digital SMA Negeri 1 Sumberasih
+          </p>
+        </div>
+
+        {/* Switch Tab */}
+        <div className="mb-5 grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => {
+              setMode("login");
+              setErrorMsg(null);
+            }}
+            className={`rounded-lg py-2 transition-colors ${
+              mode === "login"
+                ? "bg-white text-teal-800 shadow-xs"
+                : "text-slate-600"
+            }`}
+          >
+            Masuk
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode("register");
+              setErrorMsg(null);
+            }}
+            className={`rounded-lg py-2 transition-colors ${
+              mode === "register"
+                ? "bg-white text-teal-800 shadow-xs"
+                : "text-slate-600"
+            }`}
+          >
+            Daftar Baru
+          </button>
+        </div>
+
+        {errorMsg && (
+          <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
+            {errorMsg}
+          </div>
+        )}
+        {successMsg && (
+          <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700">
+            {successMsg}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {mode === "register" && (
+            <>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Nama Lengkap
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={namaLengkap}
+                  onChange={(e) => setNamaLengkap(e.target.value)}
+                  placeholder="Contoh: Ahmad Fauzi"
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    NIS / NIP
+                  </label>
+                  <input
+                    type="text"
+                    value={nisNip}
+                    onChange={(e) => setNisNip(e.target.value)}
+                    placeholder="Opsional"
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Kelas
+                  </label>
+                  <select
+                    value={kelas}
+                    onChange={(e) => setKelas(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm focus:border-teal-600 focus:outline-none"
+                  >
+                    {daftarKelas.map((k) => (
+                      <option key={k} value={k}>
+                        {k}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </>
+          )}
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              Email Sekolah / Pribadi
+            </label>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="nama@smansasihsmart.online"
+              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              Kata Sandi
+            </label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Minimal 6 karakter"
+              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+          >
+            {loading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : mode === "login" ? (
+              <LogIn className="h-4 w-4" />
+            ) : (
+              <UserPlus className="h-4 w-4" />
+            )}
+            {mode === "login" ? "Masuk Sekarang" : "Daftar Akun"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

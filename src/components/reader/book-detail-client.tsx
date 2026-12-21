@@ -1,0 +1,421 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import {
+  ArrowLeft,
+  Bookmark,
+  BookOpen,
+  Calendar,
+  FileText,
+  Loader2,
+  NotebookPen,
+  Star,
+} from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { formatTanggalIndonesia } from "@/lib/utils/pdf-url";
+import type { BukuDetail, JurnalLiterasi } from "@/types/database";
+
+// Lazy load komponen berat PDF Reader di sisi klien
+const PdfReader = dynamic(
+  () => import("./pdf-reader").then((mod) => mod.PdfReader),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-96 items-center justify-center rounded-2xl border border-slate-200 bg-slate-100 text-sm text-slate-600">
+        <Loader2 className="mr-2 h-5 w-5 animate-spin text-teal-700" />
+        Memuat pembaca e-book PDF...
+      </div>
+    ),
+  }
+);
+
+interface BookDetailClientProps {
+  buku: BukuDetail;
+  initialJurnals: JurnalLiterasi[];
+}
+
+export function BookDetailClient({
+  buku,
+  initialJurnals,
+}: BookDetailClientProps) {
+  const [userId, setUserId] = useState<string | null>(null);
+  const [isBookmarked, setIsBookmarked] = useState(false);
+  const [initialPage, setInitialPage] = useState(1);
+  const [showReader, setShowReader] = useState(false);
+  const [jurnals, setJurnals] = useState<JurnalLiterasi[]>(initialJurnals);
+
+  // State form jurnal literasi
+  const [judulResensi, setJudulResensi] = useState("");
+  const [isiResensi, setIsiResensi] = useState("");
+  const [kutipan, setKutipan] = useState("");
+  const [rating, setRating] = useState(5);
+  const [submitting, setSubmitting] = useState(false);
+  const [formMsg, setFormMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const supabase = createClient();
+
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!user) return;
+      setUserId(user.id);
+
+      // Jalankan query bookmark & progres secara paralel
+      const [bmRes, progRes] = await Promise.all([
+        supabase
+          .from("bookmark")
+          .select("id")
+          .eq("user_id", user.id)
+          .eq("buku_id", buku.id)
+          .maybeSingle(),
+        supabase
+          .from("progres_baca")
+          .select("halaman_terakhir")
+          .eq("user_id", user.id)
+          .eq("buku_id", buku.id)
+          .maybeSingle(),
+      ]);
+
+      setIsBookmarked(Boolean(bmRes.data));
+      if (progRes.data?.halaman_terakhir) {
+        setInitialPage(progRes.data.halaman_terakhir);
+      }
+    });
+  }, [buku.id]);
+
+  async function toggleBookmark() {
+    if (!userId) {
+      setFormMsg("Silakan masuk terlebih dahulu untuk menyimpan ke favorit.");
+      return;
+    }
+
+    const supabase = createClient();
+    if (isBookmarked) {
+      await supabase
+        .from("bookmark")
+        .delete()
+        .eq("user_id", userId)
+        .eq("buku_id", buku.id);
+      setIsBookmarked(false);
+    } else {
+      await supabase
+        .from("bookmark")
+        .insert({ user_id: userId, buku_id: buku.id });
+      setIsBookmarked(true);
+    }
+  }
+
+  async function handleSubmitJurnal(e: React.FormEvent) {
+    e.preventDefault();
+    if (!userId) return;
+
+    setSubmitting(true);
+    setFormMsg(null);
+
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("jurnal_literasi")
+        .insert({
+          user_id: userId,
+          buku_id: buku.id,
+          judul_resensi: judulResensi.trim(),
+          isi_resensi: isiResensi.trim(),
+          kutipan_favorit: kutipan.trim() || null,
+          rating,
+        })
+        .select(
+          "id, user_id, buku_id, judul_resensi, isi_resensi, kutipan_favorit, rating, status_verifikasi, catatan_guru, created_at"
+        )
+        .single();
+
+      if (error) throw error;
+
+      setJurnals((prev) => [data as JurnalLiterasi, ...prev]);
+      setJudulResensi("");
+      setIsiResensi("");
+      setKutipan("");
+      setRating(5);
+      setFormMsg(
+        "Jurnal literasi berhasil dikirim dan menunggu verifikasi pustakawan/guru."
+      );
+    } catch (err) {
+      setFormMsg(
+        err instanceof Error ? err.message : "Gagal menyimpan jurnal literasi."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="space-y-8">
+      <Link
+        href="/"
+        prefetch={false}
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-teal-700"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Kembali ke Katalog
+      </Link>
+
+      {/* Kartu Detail Buku */}
+      <section className="grid gap-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:grid-cols-[220px_1fr] sm:p-7">
+        <div className="relative mx-auto aspect-[3/4] w-48 overflow-hidden rounded-2xl bg-slate-100 shadow-sm sm:w-full">
+          {buku.cover_url ? (
+            <Image
+              src={buku.cover_url}
+              alt={`Sampul ${buku.judul}`}
+              fill
+              unoptimized
+              loading="lazy"
+              decoding="async"
+              className="object-cover"
+            />
+          ) : (
+            <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-teal-700 to-emerald-900 p-4 text-center text-white">
+              <BookOpen className="mb-2 h-12 w-12 opacity-85" />
+              <span className="text-xs font-semibold">{buku.judul}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-col">
+          <div className="flex flex-wrap items-center gap-2">
+            {buku.kategori && (
+              <span
+                className="rounded-full px-3 py-0.5 text-xs font-semibold text-white"
+                style={{ backgroundColor: buku.kategori.warna || "#0f766e" }}
+              >
+                {buku.kategori.nama}
+              </span>
+            )}
+            <span className="rounded-full bg-slate-100 px-3 py-0.5 text-xs font-medium text-slate-700">
+              {buku.kelas_target}
+            </span>
+          </div>
+
+          <h1 className="mt-3 text-2xl font-bold text-slate-900">
+            {buku.judul}
+          </h1>
+          <p className="mt-1 text-sm font-medium text-slate-600">
+            Oleh {buku.penulis}
+            {buku.penerbit ? ` • ${buku.penerbit}` : ""}
+          </p>
+
+          <div className="mt-4 flex flex-wrap gap-4 text-xs text-slate-500">
+            <span className="inline-flex items-center gap-1.5">
+              <FileText className="h-4 w-4 text-teal-700" />
+              {buku.jumlah_halaman > 0
+                ? `${buku.jumlah_halaman} Halaman`
+                : "E-Book PDF"}
+            </span>
+            {buku.tahun_terbit && (
+              <span className="inline-flex items-center gap-1.5">
+                <Calendar className="h-4 w-4 text-teal-700" />
+                Tahun {buku.tahun_terbit}
+              </span>
+            )}
+            {buku.isbn && <span>ISBN: {buku.isbn}</span>}
+          </div>
+
+          <p className="mt-4 text-sm leading-relaxed text-slate-700">
+            {buku.sinopsis || "Belum ada sinopsis untuk koleksi buku ini."}
+          </p>
+
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => setShowReader((prev) => !prev)}
+              className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-teal-800"
+            >
+              <BookOpen className="h-4 w-4" />
+              {showReader ? "Tutup Pembaca" : "Baca E-Book Sekarang"}
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleBookmark}
+              className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors ${
+                isBookmarked
+                  ? "border-amber-300 bg-amber-50 text-amber-800"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              <Bookmark
+                className={`h-4 w-4 ${isBookmarked ? "fill-amber-500 text-amber-500" : ""}`}
+              />
+              {isBookmarked ? "Tersimpan di Favorit" : "Simpan Favorit"}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Lazy-Loaded PDF Reader */}
+      {showReader && (
+        <PdfReader
+          bukuId={buku.id}
+          judul={buku.judul}
+          pdfUrl={buku.pdf_url}
+          totalHalamanDefault={buku.jumlah_halaman}
+          userId={userId}
+          initialPage={initialPage}
+          onClose={() => setShowReader(false)}
+        />
+      )}
+
+      {/* Bagian Jurnal Literasi & Resensi */}
+      <section className="grid gap-6 lg:grid-cols-2">
+        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+            <NotebookPen className="h-5 w-5 text-teal-700" />
+            Tulis Jurnal Literasi
+          </h2>
+          <p className="mt-1 text-xs text-slate-500">
+            Bagikan ringkasan atau pesan moral setelah membaca buku ini.
+          </p>
+
+          {formMsg && (
+            <div className="mt-3 rounded-xl border border-teal-200 bg-teal-50 px-3.5 py-2.5 text-xs text-teal-800">
+              {formMsg}
+            </div>
+          )}
+
+          {!userId ? (
+            <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center">
+              <p className="text-xs text-slate-600">
+                Masuk dengan akun siswa untuk mengirim jurnal literasi.
+              </p>
+              <Link
+                href="/masuk"
+                prefetch={false}
+                className="mt-3 inline-block rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white"
+              >
+                Masuk Sekarang
+              </Link>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmitJurnal} className="mt-4 space-y-3.5">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Judul Resensi
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={judulResensi}
+                  onChange={(e) => setJudulResensi(e.target.value)}
+                  placeholder="Contoh: Pelajaran Berharga dari Bab 3"
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Ringkasan / Resensi Singkat
+                </label>
+                <textarea
+                  required
+                  rows={4}
+                  value={isiResensi}
+                  onChange={(e) => setIsiResensi(e.target.value)}
+                  placeholder="Tuliskan poin penting yang kamu pelajari..."
+                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Kutipan Favorit (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    value={kutipan}
+                    onChange={(e) => setKutipan(e.target.value)}
+                    placeholder="Kalimat paling berkesan..."
+                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Penilaian (1–5 Bintang)
+                  </label>
+                  <select
+                    value={rating}
+                    onChange={(e) => setRating(Number(e.target.value))}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                  >
+                    {[5, 4, 3, 2, 1].map((n) => (
+                      <option key={n} value={n}>
+                        {n} Bintang
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+              >
+                {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                Kirim Jurnal Literasi
+              </button>
+            </form>
+          )}
+        </div>
+
+        {/* Daftar Resensi Siswa */}
+        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
+          <h2 className="text-lg font-bold text-slate-900">
+            Resensi Pembaca ({jurnals.length})
+          </h2>
+
+          {jurnals.length === 0 ? (
+            <p className="mt-4 text-xs text-slate-500">
+              Belum ada resensi untuk buku ini. Jadilah yang pertama menulis!
+            </p>
+          ) : (
+            <div className="mt-4 space-y-3">
+              {jurnals.map((item) => (
+                <article
+                  key={item.id}
+                  className="rounded-2xl border border-slate-100 bg-slate-50 p-4"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-slate-900">
+                      {item.judul_resensi}
+                    </h3>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                      <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
+                      {item.rating}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-700">
+                    {item.isi_resensi}
+                  </p>
+                  {item.kutipan_favorit && (
+                    <blockquote className="mt-2 border-l-2 border-teal-600 pl-2.5 text-xs italic text-slate-600">
+                      &ldquo;{item.kutipan_favorit}&rdquo;
+                    </blockquote>
+                  )}
+                  <div className="mt-2.5 flex items-center justify-between text-[11px] text-slate-500">
+                    <span>
+                      {item.profiles?.nama_lengkap || "Siswa"}{" "}
+                      {item.profiles?.kelas ? `(${item.profiles.kelas})` : ""}
+                    </span>
+                    <span>{formatTanggalIndonesia(item.created_at)}</span>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}

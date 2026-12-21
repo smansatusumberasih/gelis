@@ -1,0 +1,57 @@
+import type { Metadata, Viewport } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
+import "./globals.css";
+import { SwrProvider } from "@/components/providers/swr-provider";
+import { PwaRegister } from "@/components/pwa-register";
+import { Navbar } from "@/components/layout/navbar";
+import { Footer } from "@/components/layout/footer";
+
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
+
+export const metadata: Metadata = {
+  title: {
+    default: "GELIS — Perpustakaan Digital SMAN 1 Sumberasih",
+    template: "%s | GELIS SMAN 1 Sumberasih",
+  },
+  description:
+    "Gerakan Literasi Sekolah (GELIS) SMA Negeri 1 Sumberasih: katalog e-book, pembaca PDF, progres baca siswa, dan jurnal literasi.",
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: "/icons/icon-192.svg",
+    apple: "/icons/icon-192.svg",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0f766e",
+  width: "device-width",
+  initialScale: 1,
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html
+      lang="id"
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+    >
+      <body className="flex min-h-full flex-col bg-slate-50 text-slate-900">
+        <SwrProvider>
+          <PwaRegister />
+          <Navbar />
+          <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+            {children}
+          </main>
+          <Footer />
+        </SwrProvider>
+      </body>
+    </html>
+  );
+}

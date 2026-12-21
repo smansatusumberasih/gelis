@@ -1,0 +1,189 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import useSWR from "swr";
+import { NotebookPen, Star } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { formatTanggalIndonesia } from "@/lib/utils/pdf-url";
+import type { JurnalLiterasi } from "@/types/database";
+
+const PAGE_SIZE = 20;
+
+export default function JurnalPage() {
+  const [tab, setTab] = useState<"publik" | "saya">("publik");
+  const [page, setPage] = useState(1);
+
+  const { data, isLoading } = useSWR(
+    ["jurnal-literasi", tab, page],
+    async () => {
+      const supabase = createClient();
+      const from = (page - 1) * PAGE_SIZE;
+      const to = from + PAGE_SIZE - 1;
+
+      let query = supabase
+        .from("jurnal_literasi")
+        .select(
+          "id, user_id, buku_id, judul_resensi, isi_resensi, kutipan_favorit, rating, status_verifikasi, catatan_guru, created_at, profiles:user_id(nama_lengkap, kelas), buku:buku_id(id, judul, penulis, cover_url)",
+          { count: "exact" }
+        )
+        .order("created_at", { ascending: false })
+        .range(from, to);
+
+      if (tab === "saya") {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user) return { items: [] as JurnalLiterasi[], total: 0, needsAuth: true };
+        query = query.eq("user_id", user.id);
+      } else {
+        query = query.eq("status_verifikasi", "disetujui");
+      }
+
+      const { data: rows, count } = await query;
+      return {
+        items: (rows as unknown as JurnalLiterasi[]) ?? [],
+        total: count ?? 0,
+        needsAuth: false,
+      };
+    },
+    { revalidateOnFocus: false, revalidateOnReconnect: false }
+  );
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
+            <NotebookPen className="h-6 w-6 text-teal-700" />
+            Jurnal Literasi Siswa
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Kumpulan resensi singkat dan catatan baca warga SMA Negeri 1
+            Sumberasih.
+          </p>
+        </div>
+
+        <div className="inline-flex rounded-xl bg-slate-200/70 p-1 text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => {
+              setTab("publik");
+              setPage(1);
+            }}
+            className={`rounded-lg px-3.5 py-2 ${
+              tab === "publik"
+                ? "bg-white text-teal-800 shadow-xs"
+                : "text-slate-600"
+            }`}
+          >
+            Terverifikasi
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setTab("saya");
+              setPage(1);
+            }}
+            className={`rounded-lg px-3.5 py-2 ${
+              tab === "saya"
+                ? "bg-white text-teal-800 shadow-xs"
+                : "text-slate-600"
+            }`}
+          >
+            Jurnal Saya
+          </button>
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="grid gap-4 md:grid-cols-2">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-40 animate-pulse rounded-2xl border border-slate-200 bg-white"
+            />
+          ))}
+        </div>
+      ) : data?.needsAuth ? (
+        <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center">
+          <p className="text-sm text-slate-700">
+            Silakan masuk untuk melihat daftar jurnal literasi pribadimu.
+          </p>
+          <Link
+            href="/masuk"
+            prefetch={false}
+            className="mt-4 inline-block rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white"
+          >
+            Masuk Sekarang
+          </Link>
+        </div>
+      ) : !data?.items.length ? (
+        <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+          Belum ada jurnal literasi pada kategori ini.
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {data.items.map((item) => (
+            <article
+              key={item.id}
+              className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <Link
+                    href={`/buku/${item.buku_id}`}
+                    prefetch={false}
+                    className="text-xs font-semibold text-teal-700 hover:underline"
+                  >
+                    {item.buku?.judul || "Buku"}
+                  </Link>
+                  <h2 className="mt-0.5 text-base font-bold text-slate-900">
+                    {item.judul_resensi}
+                  </h2>
+                </div>
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                  <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
+                  {item.rating}
+                </span>
+              </div>
+
+              <p className="mt-2 line-clamp-4 text-sm leading-relaxed text-slate-700">
+                {item.isi_resensi}
+              </p>
+
+              {item.kutipan_favorit && (
+                <blockquote className="mt-3 border-l-2 border-teal-600 pl-3 text-xs italic text-slate-600">
+                  &ldquo;{item.kutipan_favorit}&rdquo;
+                </blockquote>
+              )}
+
+              <div className="mt-auto flex items-center justify-between pt-4 text-xs text-slate-500">
+                <span>
+                  {item.profiles?.nama_lengkap || "Siswa"}{" "}
+                  {item.profiles?.kelas ? `• ${item.profiles.kelas}` : ""}
+                </span>
+                <div className="flex items-center gap-2">
+                  {tab === "saya" && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        item.status_verifikasi === "disetujui"
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-slate-100 text-slate-700"
+                      }`}
+                    >
+                      {item.status_verifikasi === "disetujui"
+                        ? "Disetujui"
+                        : "Menunggu"}
+                    </span>
+                  )}
+                  <span>{formatTanggalIndonesia(item.created_at)}</span>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
