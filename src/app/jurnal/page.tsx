@@ -184,6 +184,27 @@ export default function JurnalPage() {
           ))}
         </div>
       )}
+
+      {(data?.total ?? 0) > PAGE_SIZE && (
+        <div className="flex justify-center gap-2 pt-2">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => p - 1)}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium disabled:opacity-40"
+          >
+            Sebelumnya
+          </button>
+          <button
+            type="button"
+            disabled={page * PAGE_SIZE >= (data?.total ?? 0)}
+            onClick={() => setPage((p) => p + 1)}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium disabled:opacity-40"
+          >
+            Berikutnya
+          </button>
+        </div>
+      )}
     </div>
   );
 }

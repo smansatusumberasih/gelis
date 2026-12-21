@@ -355,6 +355,27 @@ export default function AdminPage() {
               </tbody>
             </table>
           </div>
+
+          {(bookData?.total ?? 0) > CATALOG_PAGE_SIZE && (
+            <div className="flex justify-center gap-2">
+              <button
+                type="button"
+                disabled={bookPage <= 1}
+                onClick={() => setBookPage((p) => p - 1)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium disabled:opacity-40"
+              >
+                Sebelumnya
+              </button>
+              <button
+                type="button"
+                disabled={bookPage * CATALOG_PAGE_SIZE >= (bookData?.total ?? 0)}
+                onClick={() => setBookPage((p) => p + 1)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium disabled:opacity-40"
+              >
+                Berikutnya
+              </button>
+            </div>
+          )}
         </section>
       ) : (
         <section className="space-y-5">
