@@ -138,7 +138,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Sinkronkan role & profil jika bukan default 'siswa'
-    await adminClient
+    const { error: profErr } = await adminClient
       .from("profiles")
       .update({
         nama_lengkap: nama,
@@ -147,6 +147,11 @@ export async function POST(request: NextRequest) {
         role: safeRole,
       })
       .eq("id", createdUser.user.id);
+
+    if (profErr) {
+      errors.push(`${cleanNisNip || email}: profil gagal diset (${profErr.message})`);
+      continue;
+    }
 
     created++;
   }
