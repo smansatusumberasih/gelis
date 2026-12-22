@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
@@ -42,6 +43,7 @@ export function BookDetailClient({
   buku,
   initialJurnals,
 }: BookDetailClientProps) {
+  const router = useRouter();
   const { showToast } = useToast();
   const [userId, setUserId] = useState<string | null>(null);
   const [isBookmarked, setIsBookmarked] = useState(false);
@@ -242,11 +244,22 @@ export function BookDetailClient({
           <div className="mt-6 flex flex-wrap gap-3">
             <button
               type="button"
-              onClick={() => setShowReader((prev) => !prev)}
+              onClick={() => {
+                if (!userId) {
+                  showToast("Silakan masuk akun anggota untuk membaca e-book.", "info");
+                  router.push("/masuk");
+                  return;
+                }
+                setShowReader((prev) => !prev);
+              }}
               className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-teal-800"
             >
               <BookOpen className="h-4 w-4" />
-              {showReader ? "Tutup Pembaca" : "Baca E-Book Sekarang"}
+              {showReader
+                ? "Tutup Pembaca"
+                : userId
+                  ? "Baca E-Book Sekarang"
+                  : "Masuk untuk Membaca"}
             </button>
 
             <button

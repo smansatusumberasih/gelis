@@ -5,9 +5,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
+  BookMarked,
   BookOpen,
-  Bookmark,
-  History,
+  Compass,
   LogIn,
   LogOut,
   Menu,
@@ -15,6 +15,7 @@ import {
   NotebookPen,
   ShieldCheck,
   Sun,
+  Trophy,
   X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -91,12 +92,30 @@ export function Navbar() {
     router.refresh();
   }
 
-  const navLinks = [
-    { href: "/", label: "Katalog", icon: BookOpen },
-    { href: "/riwayat", label: "Riwayat", icon: History },
-    { href: "/favorit", label: "Favorit", icon: Bookmark },
-    { href: "/jurnal", label: "Jurnal Literasi", icon: NotebookPen },
-  ];
+  const isStaff = profile?.role === "admin" || profile?.role === "pustakawan";
+
+  const roleLabel =
+    profile?.role === "admin"
+      ? "Admin"
+      : profile?.role === "pustakawan"
+        ? "Pustakawan"
+        : profile?.role === "guru"
+          ? "Guru"
+          : profile?.kelas || "Siswa";
+
+  const navLinks = profile
+    ? [
+        { href: "/", label: "Katalog", icon: BookOpen },
+        { href: "/rak", label: "Rak Bukuku", icon: BookMarked },
+        { href: "/jurnal", label: "Jurnal", icon: NotebookPen },
+        { href: "/peringkat", label: "Peringkat", icon: Trophy },
+        { href: "/tentang-gls", label: "Tentang GLS", icon: Compass },
+      ]
+    : [
+        { href: "/", label: "Katalog", icon: BookOpen },
+        { href: "/jurnal", label: "Jurnal", icon: NotebookPen },
+        { href: "/tentang-gls", label: "Tentang GLS", icon: Compass },
+      ];
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
@@ -146,7 +165,7 @@ export function Navbar() {
             );
           })}
 
-          {profile?.role === "admin" && (
+          {isStaff && (
             <Link
               href="/admin"
               prefetch={false}
@@ -157,7 +176,7 @@ export function Navbar() {
               }`}
             >
               <ShieldCheck className="h-4 w-4" />
-              Admin
+              Kelola
             </Link>
           )}
         </nav>
@@ -186,9 +205,7 @@ export function Navbar() {
                   {profile.nama_lengkap}
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {profile.role === "admin"
-                    ? "Pustakawan / Admin"
-                    : profile.kelas || "Siswa"}
+                  {roleLabel}
                 </p>
               </div>
               <button
@@ -260,7 +277,7 @@ export function Navbar() {
                 </Link>
               );
             })}
-            {profile?.role === "admin" && (
+            {isStaff && (
               <Link
                 href="/admin"
                 prefetch={false}
@@ -268,7 +285,7 @@ export function Navbar() {
                 className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/40"
               >
                 <ShieldCheck className="h-4 w-4" />
-                Panel Admin
+                Panel Kelola
               </Link>
             )}
           </nav>
@@ -281,9 +298,7 @@ export function Navbar() {
                     {profile.nama_lengkap}
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {profile.role === "admin"
-                      ? "Pustakawan / Admin"
-                      : profile.kelas || "Siswa"}
+                    {roleLabel}
                   </p>
                 </div>
                 <button

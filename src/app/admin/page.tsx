@@ -24,7 +24,14 @@ import { useDebounce } from "@/lib/hooks/use-debounce";
 import { formatTanggalIndonesia } from "@/lib/utils/pdf-url";
 import { useToast } from "@/components/providers/toast-provider";
 import { BookFormModal } from "@/components/admin/book-form-modal";
-import type { BukuDetail, JurnalLiterasi, Kategori } from "@/types/database";
+import type {
+  BukuDetail,
+  BukuKatalogItem,
+  JurnalLiterasi,
+  Kategori,
+  LeaderboardKelas,
+  UserRole,
+} from "@/types/database";
 
 function extractStoragePath(publicUrl: string | null | undefined, bucket: string): string | null {
   if (!publicUrl) return null;
@@ -34,7 +41,7 @@ function extractStoragePath(publicUrl: string | null | undefined, bucket: string
   return decodeURIComponent(publicUrl.slice(idx + marker.length).split("?")[0]);
 }
 
-// Lazy load komponen grafik & export Excel di sisi browser
+// Lazy load komponen grafik, export Excel, anggota & sirkulasi di sisi browser
 const LiteracyStatsChart = dynamic(
   () =>
     import("@/components/admin/literacy-stats-chart").then(
@@ -51,10 +58,27 @@ const ExportRecapButton = dynamic(
   { ssr: false }
 );
 
+const MembersManager = dynamic(
+  () =>
+    import("@/components/admin/members-manager").then((m) => m.MembersManager),
+  { ssr: false }
+);
+
+const CirculationManager = dynamic(
+  () =>
+    import("@/components/admin/circulation-manager").then(
+      (m) => m.CirculationManager
+    ),
+  { ssr: false }
+);
+
+type AdminTab = "buku" | "rekap" | "analitik" | "anggota" | "sirkulasi";
+
 export default function AdminPage() {
   const { showToast } = useToast();
   const [authorized, setAuthorized] = useState<boolean | null>(null);
-  const [activeTab, setActiveTab] = useState<"buku" | "rekap">("buku");
+  const [currentRole, setCurrentRole] = useState<UserRole>("pustakawan");
+  const [activeTab, setActiveTab] = useState<AdminTab>("buku");
   const [searchInput, setSearchInput] = useState("");
   const debouncedSearch = useDebounce(searchInput, 350);
   const [bookPage, setBookPage] = useState(1);
@@ -85,7 +109,13 @@ export default function AdminPage() {
       ]);
 
       setKategoriList(katRes);
-      setAuthorized(profileRes.data?.role === "admin");
+      const role = profileRes.data?.role as UserRole | undefined;
+      if (role === "admin" || role === "pustakawan") {
+        setCurrentRole(role);
+        setAuthorized(true);
+      } else {
+        setAuthorized(false);
+      }
     }
 
     checkAdmin();
@@ -113,34 +143,48 @@ export default function AdminPage() {
     mutate: mutateRecap,
     isLoading: loadingRecap,
   } = useSWR(
-    authorized && activeTab === "rekap" ? ["admin-rekap", jurnalPage] : null,
+    authorized && (activeTab === "rekap" || activeTab === "analitik")
+      ? ["admin-rekap", jurnalPage]
+      : null,
     async () => {
       const supabase = createClient();
       const from = (jurnalPage - 1) * CATALOG_PAGE_SIZE;
       const to = from + CATALOG_PAGE_SIZE - 1;
 
-      const [jurnalRes, progressCountRes, approvedCountRes, pendingCountRes] =
-        await Promise.all([
-          supabase
-            .from("jurnal_literasi")
-            .select(
-              "id, user_id, buku_id, judul_resensi, isi_resensi, kutipan_favorit, rating, status_verifikasi, catatan_guru, created_at, profiles:user_id(nama_lengkap, kelas), buku:buku_id(id, judul, penulis, cover_url)",
-              { count: "exact" }
-            )
-            .order("created_at", { ascending: false })
-            .range(from, to),
-          supabase
-            .from("progres_baca")
-            .select("id", { count: "exact", head: true }),
-          supabase
-            .from("jurnal_literasi")
-            .select("id", { count: "exact", head: true })
-            .eq("status_verifikasi", "disetujui"),
-          supabase
-            .from("jurnal_literasi")
-            .select("id", { count: "exact", head: true })
-            .eq("status_verifikasi", "menunggu"),
-        ]);
+      const [
+        jurnalRes,
+        progressCountRes,
+        approvedCountRes,
+        pendingCountRes,
+        topBukuRes,
+        kelasStatsRes,
+      ] = await Promise.all([
+        supabase
+          .from("jurnal_literasi")
+          .select(
+            "id, user_id, buku_id, judul_resensi, isi_resensi, kutipan_favorit, rating, status_verifikasi, catatan_guru, created_at, profiles:user_id(nama_lengkap, kelas), buku:buku_id(id, judul, penulis, cover_url)",
+            { count: "exact" }
+          )
+          .order("created_at", { ascending: false })
+          .range(from, to),
+        supabase
+          .from("progres_baca")
+          .select("id", { count: "exact", head: true }),
+        supabase
+          .from("jurnal_literasi")
+          .select("id", { count: "exact", head: true })
+          .eq("status_verifikasi", "disetujui"),
+        supabase
+          .from("jurnal_literasi")
+          .select("id", { count: "exact", head: true })
+          .eq("status_verifikasi", "menunggu"),
+        supabase
+          .from("buku")
+          .select("id, judul, penulis, total_dibaca")
+          .order("total_dibaca", { ascending: false })
+          .limit(5),
+        supabase.rpc("get_leaderboard_kelas"),
+      ]);
 
       return {
         jurnals: (jurnalRes.data as unknown as JurnalLiterasi[]) ?? [],
@@ -148,6 +192,8 @@ export default function AdminPage() {
         totalDibaca: progressCountRes.count ?? 0,
         totalDisetujui: approvedCountRes.count ?? 0,
         totalMenunggu: pendingCountRes.count ?? 0,
+        topBuku: (topBukuRes.data as unknown as BukuKatalogItem[]) ?? [],
+        kelasStats: (kelasStatsRes.data as LeaderboardKelas[]) ?? [],
       };
     },
     { revalidateOnFocus: false, revalidateOnReconnect: false }
@@ -212,6 +258,21 @@ export default function AdminPage() {
     mutateRecap();
   }
 
+  async function handleDeleteJurnal(id: string) {
+    if (!window.confirm("Hapus resensi siswa ini secara permanen?")) return;
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("jurnal_literasi")
+      .delete()
+      .eq("id", id);
+    if (error) {
+      showToast("Gagal menghapus jurnal: " + error.message, "error");
+      return;
+    }
+    showToast("Jurnal literasi dihapus.", "info");
+    mutateRecap();
+  }
+
   if (authorized === null) {
     return (
       <div className="h-64 animate-pulse rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
@@ -227,7 +288,7 @@ export default function AdminPage() {
         </h1>
         <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
           Halaman ini hanya dapat diakses oleh akun dengan peran{" "}
-          <strong>admin</strong>.
+          <strong>admin</strong> atau <strong>pustakawan</strong>.
         </p>
         <Link
           href="/"
@@ -253,33 +314,33 @@ export default function AdminPage() {
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl bg-slate-200/70 p-1 text-xs font-semibold dark:bg-slate-800">
-          <button
-            type="button"
-            onClick={() => setActiveTab("buku")}
-            className={`rounded-lg px-3.5 py-2 ${
-              activeTab === "buku"
-                ? "bg-white text-teal-800 shadow-xs dark:bg-slate-900 dark:text-teal-400"
-                : "text-slate-600 dark:text-slate-300"
-            }`}
-          >
-            Koleksi Buku
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("rekap")}
-            className={`rounded-lg px-3.5 py-2 ${
-              activeTab === "rekap"
-                ? "bg-white text-teal-800 shadow-xs dark:bg-slate-900 dark:text-teal-400"
-                : "text-slate-600 dark:text-slate-300"
-            }`}
-          >
-            Rekap & Jurnal
-          </button>
+        <div className="inline-flex flex-wrap rounded-xl bg-slate-200/70 p-1 text-xs font-semibold dark:bg-slate-800">
+          {(
+            [
+              { id: "buku", label: "Koleksi Buku" },
+              { id: "rekap", label: "Moderasi & Rekap" },
+              { id: "analitik", label: "Analitik" },
+              { id: "anggota", label: "Anggota" },
+              { id: "sirkulasi", label: "Sirkulasi Fisik" },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              className={`rounded-lg px-3 py-2 ${
+                activeTab === t.id
+                  ? "bg-white text-teal-800 shadow-xs dark:bg-slate-900 dark:text-teal-400"
+                  : "text-slate-600 dark:text-slate-300"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      {activeTab === "buku" ? (
+      {activeTab === "buku" && (
         <section className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative flex-1 max-w-md">
@@ -417,7 +478,9 @@ export default function AdminPage() {
             </div>
           )}
         </section>
-      ) : (
+      )}
+
+      {activeTab === "rekap" && (
         <section className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
@@ -497,16 +560,26 @@ export default function AdminPage() {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        {j.status_verifikasi !== "disetujui" && (
+                        <div className="inline-flex items-center gap-1.5">
+                          {j.status_verifikasi !== "disetujui" && (
+                            <button
+                              type="button"
+                              onClick={() => handleApproveJurnal(j.id)}
+                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              Setujui
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => handleApproveJurnal(j.id)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+                            onClick={() => handleDeleteJurnal(j.id)}
+                            title="Hapus resensi"
+                            className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950"
                           >
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            Setujui
+                            <Trash2 className="h-4 w-4" />
                           </button>
-                        )}
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -540,6 +613,75 @@ export default function AdminPage() {
           )}
         </section>
       )}
+
+      {activeTab === "analitik" && (
+        <section className="space-y-5">
+          <LiteracyStatsChart
+            totalBuku={bookData?.total ?? 0}
+            totalDibaca={recapData?.totalDibaca ?? 0}
+            totalJurnalDisetujui={recapData?.totalDisetujui ?? 0}
+            totalJurnalMenunggu={recapData?.totalMenunggu ?? 0}
+          />
+
+          <div className="grid gap-5 md:grid-cols-2">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                Buku Paling Sering Dibaca
+              </h3>
+              <div className="mt-3 space-y-2.5">
+                {!(recapData?.topBuku ?? []).length ? (
+                  <p className="text-xs text-slate-500">Belum ada data baca.</p>
+                ) : (
+                  (recapData?.topBuku ?? []).map((b, i) => (
+                    <div
+                      key={b.id}
+                      className="flex items-center justify-between gap-2 text-xs"
+                    >
+                      <span className="truncate font-medium text-slate-800 dark:text-slate-200">
+                        {i + 1}. {b.judul}
+                      </span>
+                      <span className="shrink-0 rounded-full bg-teal-50 px-2.5 py-0.5 font-bold text-teal-800 dark:bg-teal-950 dark:text-teal-300">
+                        {b.total_dibaca}x
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                Progres Literasi per Kelas
+              </h3>
+              <div className="mt-3 space-y-2.5">
+                {!(recapData?.kelasStats ?? []).length ? (
+                  <p className="text-xs text-slate-500">
+                    Belum ada progres per kelas.
+                  </p>
+                ) : (
+                  (recapData?.kelasStats ?? []).slice(0, 8).map((k) => (
+                    <div
+                      key={k.kelas}
+                      className="flex items-center justify-between gap-2 text-xs"
+                    >
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        Kelas {k.kelas}
+                      </span>
+                      <span className="text-slate-500 dark:text-slate-400">
+                        {k.buku_selesai} selesai • {k.total_jurnal} jurnal
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {activeTab === "anggota" && <MembersManager currentRole={currentRole} />}
+
+      {activeTab === "sirkulasi" && <CirculationManager />}
 
       {showModal && (
         <BookFormModal

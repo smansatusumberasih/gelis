@@ -3,23 +3,29 @@
 import Link from "next/link";
 import { useState } from "react";
 import useSWR from "swr";
-import { NotebookPen, Star } from "lucide-react";
+import { Heart, NotebookPen, Star } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { useToast } from "@/components/providers/toast-provider";
 import { formatTanggalIndonesia } from "@/lib/utils/pdf-url";
 import type { JurnalLiterasi } from "@/types/database";
 
 const PAGE_SIZE = 20;
 
 export default function JurnalPage() {
+  const { showToast } = useToast();
   const [tab, setTab] = useState<"publik" | "saya">("publik");
   const [page, setPage] = useState(1);
 
-  const { data, isLoading } = useSWR(
+  const { data, isLoading, mutate } = useSWR(
     ["jurnal-literasi", tab, page],
     async () => {
       const supabase = createClient();
       const from = (page - 1) * PAGE_SIZE;
       const to = from + PAGE_SIZE - 1;
+
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
 
       let query = supabase
         .from("jurnal_literasi")
@@ -31,24 +37,81 @@ export default function JurnalPage() {
         .range(from, to);
 
       if (tab === "saya") {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-        if (!user) return { items: [] as JurnalLiterasi[], total: 0, needsAuth: true };
+        if (!user)
+          return {
+            items: [] as JurnalLiterasi[],
+            total: 0,
+            needsAuth: true,
+            likeCounts: {} as Record<string, number>,
+            likedIds: new Set<string>(),
+            userId: null as string | null,
+          };
         query = query.eq("user_id", user.id);
       } else {
         query = query.eq("status_verifikasi", "disetujui");
       }
 
       const { data: rows, count } = await query;
+      const items = (rows as unknown as JurnalLiterasi[]) ?? [];
+      const jurnalIds = items.map((i) => i.id);
+
+      const likeCounts: Record<string, number> = {};
+      const likedIds = new Set<string>();
+
+      if (jurnalIds.length > 0) {
+        const { data: likes } = await supabase
+          .from("jurnal_like")
+          .select("jurnal_id, user_id")
+          .in("jurnal_id", jurnalIds);
+
+        for (const l of likes ?? []) {
+          likeCounts[l.jurnal_id] = (likeCounts[l.jurnal_id] ?? 0) + 1;
+          if (user && l.user_id === user.id) {
+            likedIds.add(l.jurnal_id);
+          }
+        }
+      }
+
       return {
-        items: (rows as unknown as JurnalLiterasi[]) ?? [],
+        items,
         total: count ?? 0,
         needsAuth: false,
+        likeCounts,
+        likedIds,
+        userId: user?.id ?? null,
       };
     },
     { revalidateOnFocus: false, revalidateOnReconnect: false }
   );
+
+  async function toggleLike(jurnalId: string) {
+    if (!data?.userId) {
+      showToast("Silakan masuk terlebih dahulu untuk menyukai resensi.", "info");
+      return;
+    }
+    const supabase = createClient();
+    const alreadyLiked = data.likedIds.has(jurnalId);
+    if (alreadyLiked) {
+      const { error } = await supabase
+        .from("jurnal_like")
+        .delete()
+        .eq("jurnal_id", jurnalId)
+        .eq("user_id", data.userId);
+      if (error) {
+        showToast("Gagal membatalkan suka.", "error");
+        return;
+      }
+    } else {
+      const { error } = await supabase
+        .from("jurnal_like")
+        .insert({ jurnal_id: jurnalId, user_id: data.userId });
+      if (error) {
+        showToast("Gagal menyukai resensi.", "error");
+        return;
+      }
+    }
+    mutate();
+  }
 
   return (
     <div className="space-y-6">
@@ -163,7 +226,24 @@ export default function JurnalPage() {
                   {item.profiles?.nama_lengkap || "Siswa"}{" "}
                   {item.profiles?.kelas ? `• ${item.profiles.kelas}` : ""}
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => toggleLike(item.id)}
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors ${
+                      data.likedIds.has(item.id)
+                        ? "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
+                        : "bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-600 dark:bg-slate-800 dark:text-slate-300"
+                    }`}
+                    title="Sukai resensi ini"
+                  >
+                    <Heart
+                      className={`h-3 w-3 ${
+                        data.likedIds.has(item.id) ? "fill-rose-500 text-rose-500" : ""
+                      }`}
+                    />
+                    {data.likeCounts[item.id] ?? 0}
+                  </button>
                   {tab === "saya" && (
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${

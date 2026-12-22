@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, Bookmark, History, NotebookPen } from "lucide-react";
+import { BookMarked, BookOpen, NotebookPen, Trophy } from "lucide-react";
 
 const MOBILE_NAV = [
   { href: "/", label: "Katalog", icon: BookOpen },
-  { href: "/riwayat", label: "Riwayat", icon: History },
-  { href: "/favorit", label: "Favorit", icon: Bookmark },
+  { href: "/rak", label: "Rak Bukuku", icon: BookMarked },
   { href: "/jurnal", label: "Jurnal", icon: NotebookPen },
+  { href: "/peringkat", label: "Peringkat", icon: Trophy },
 ];
 
 export function MobileBottomNav() {

@@ -12,7 +12,7 @@ create table if not exists public.profiles (
   nama_lengkap text not null default 'Siswa Smansasih',
   nis_nip text,
   kelas text,
-  role text not null default 'siswa' check (role in ('siswa', 'admin')),
+  role text not null default 'siswa' check (role in ('siswa', 'guru', 'pustakawan', 'admin')),
   avatar_url text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -34,10 +34,27 @@ as $$
   );
 $$;
 
+create or replace function private.is_staff()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.profiles
+    where id = (select auth.uid())
+      and role in ('admin', 'pustakawan')
+  );
+$$;
+
 revoke all on schema private from public;
 revoke all on function private.is_admin() from public;
+revoke all on function private.is_staff() from public;
 grant usage on schema private to anon, authenticated;
 grant execute on function private.is_admin() to anon, authenticated;
+grant execute on function private.is_staff() to anon, authenticated;
 
 -- 3. Tabel Kategori / Mata Pelajaran
 create table if not exists public.kategori (
@@ -117,6 +134,34 @@ create table if not exists public.jurnal_literasi (
 create table if not exists public.pengaturan_umum (
   kunci text primary key,
   nilai jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+-- 9. Tabel Like pada Jurnal Literasi
+create table if not exists public.jurnal_like (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  jurnal_id uuid not null references public.jurnal_literasi(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (user_id, jurnal_id)
+);
+
+-- 10. Tabel Sirkulasi Buku Fisik (Perpustakaan Cetak)
+create table if not exists public.sirkulasi_fisik (
+  id uuid primary key default gen_random_uuid(),
+  buku_id uuid references public.buku(id) on delete set null,
+  judul_buku text not null,
+  peminjam_id uuid references public.profiles(id) on delete set null,
+  nama_peminjam text not null,
+  kelas_peminjam text,
+  tanggal_pinjam date not null default current_date,
+  tanggal_jatuh_tempo date not null,
+  tanggal_kembali date,
+  perpanjangan_ke int not null default 0,
+  status text not null default 'dipinjam' check (status in ('dipinjam', 'kembali', 'terlambat')),
+  catatan text,
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
@@ -234,12 +279,14 @@ alter table public.progres_baca enable row level security;
 alter table public.bookmark enable row level security;
 alter table public.jurnal_literasi enable row level security;
 alter table public.pengaturan_umum enable row level security;
+alter table public.jurnal_like enable row level security;
+alter table public.sirkulasi_fisik enable row level security;
 
 -- PROFILES
 create policy "profiles_select_own_or_admin"
   on public.profiles for select
   to authenticated
-  using ( (select auth.uid()) = id or private.is_admin() );
+  using ( (select auth.uid()) = id or private.is_staff() );
 
 create policy "profiles_update_own"
   on public.profiles for update
@@ -265,46 +312,46 @@ create policy "kategori_select_all"
 create policy "kategori_insert_admin"
   on public.kategori for insert
   to authenticated
-  with check ( private.is_admin() );
+  with check ( private.is_staff() );
 
 create policy "kategori_update_admin"
   on public.kategori for update
   to authenticated
-  using ( private.is_admin() )
-  with check ( private.is_admin() );
+  using ( private.is_staff() )
+  with check ( private.is_staff() );
 
 create policy "kategori_delete_admin"
   on public.kategori for delete
   to authenticated
-  using ( private.is_admin() );
+  using ( private.is_staff() );
 
--- BUKU (Publik membaca buku 'tersedia', admin membaca & mengelola semua)
+-- BUKU (Publik membaca buku 'tersedia', admin/pustakawan membaca & mengelola semua)
 create policy "buku_select_tersedia"
   on public.buku for select
   to anon, authenticated
-  using ( status = 'tersedia' or private.is_admin() );
+  using ( status = 'tersedia' or private.is_staff() );
 
 create policy "buku_insert_admin"
   on public.buku for insert
   to authenticated
-  with check ( private.is_admin() );
+  with check ( private.is_staff() );
 
 create policy "buku_update_admin"
   on public.buku for update
   to authenticated
-  using ( private.is_admin() )
-  with check ( private.is_admin() );
+  using ( private.is_staff() )
+  with check ( private.is_staff() );
 
 create policy "buku_delete_admin"
   on public.buku for delete
   to authenticated
-  using ( private.is_admin() );
+  using ( private.is_staff() );
 
--- PROGRES BACA (Siswa kelola miliknya sendiri, admin lihat semua untuk rekap)
+-- PROGRES BACA (Siswa/Guru kelola miliknya sendiri, admin/pustakawan lihat semua untuk rekap)
 create policy "progres_select_own_or_admin"
   on public.progres_baca for select
   to authenticated
-  using ( (select auth.uid()) = user_id or private.is_admin() );
+  using ( (select auth.uid()) = user_id or private.is_staff() );
 
 create policy "progres_insert_own"
   on public.progres_baca for insert
@@ -338,14 +385,14 @@ create policy "bookmark_delete_own"
   to authenticated
   using ( (select auth.uid()) = user_id );
 
--- JURNAL LITERASI (Siswa kelola miliknya, jurnal 'disetujui' bisa dibaca publik, admin kelola semua)
+-- JURNAL LITERASI (Siswa kelola miliknya, jurnal 'disetujui' bisa dibaca publik, admin/pustakawan kelola semua)
 create policy "jurnal_select_approved_own_or_admin"
   on public.jurnal_literasi for select
   to anon, authenticated
   using (
     status_verifikasi = 'disetujui'
     or (select auth.uid()) = user_id
-    or private.is_admin()
+    or private.is_staff()
   );
 
 create policy "jurnal_insert_own"
@@ -367,13 +414,51 @@ create policy "jurnal_update_own"
 create policy "jurnal_update_admin"
   on public.jurnal_literasi for update
   to authenticated
-  using ( private.is_admin() )
-  with check ( private.is_admin() );
+  using ( private.is_staff() )
+  with check ( private.is_staff() );
 
 create policy "jurnal_delete_own_or_admin"
   on public.jurnal_literasi for delete
   to authenticated
-  using ( (select auth.uid()) = user_id or private.is_admin() );
+  using ( (select auth.uid()) = user_id or private.is_staff() );
+
+-- JURNAL LIKE (Publik dapat melihat jumlah like, pengguna terautentikasi dapat like/unlike miliknya)
+create policy "jurnal_like_select_all"
+  on public.jurnal_like for select
+  to anon, authenticated
+  using ( true );
+
+create policy "jurnal_like_insert_own"
+  on public.jurnal_like for insert
+  to authenticated
+  with check ( (select auth.uid()) = user_id );
+
+create policy "jurnal_like_delete_own"
+  on public.jurnal_like for delete
+  to authenticated
+  using ( (select auth.uid()) = user_id );
+
+-- SIRKULASI BUKU FISIK (Staff kelola semua, peminjam dapat melihat miliknya)
+create policy "sirkulasi_select_own_or_staff"
+  on public.sirkulasi_fisik for select
+  to authenticated
+  using ( (select auth.uid()) = peminjam_id or private.is_staff() );
+
+create policy "sirkulasi_staff_insert"
+  on public.sirkulasi_fisik for insert
+  to authenticated
+  with check ( private.is_staff() );
+
+create policy "sirkulasi_staff_update"
+  on public.sirkulasi_fisik for update
+  to authenticated
+  using ( private.is_staff() )
+  with check ( private.is_staff() );
+
+create policy "sirkulasi_staff_delete"
+  on public.sirkulasi_fisik for delete
+  to authenticated
+  using ( private.is_staff() );
 
 -- PENGATURAN UMUM
 create policy "pengaturan_select_all"
@@ -384,14 +469,100 @@ create policy "pengaturan_select_all"
 create policy "pengaturan_admin_all"
   on public.pengaturan_umum for all
   to authenticated
-  using ( private.is_admin() )
-  with check ( private.is_admin() );
+  using ( private.is_staff() )
+  with check ( private.is_staff() );
 
 -- Pastikan role anon & authenticated memiliki izin akses Data API (RLS tetap membatasi baris)
 grant usage on schema public to anon, authenticated;
-grant select on public.kategori, public.buku, public.jurnal_literasi, public.pengaturan_umum to anon, authenticated;
-grant select, insert, update, delete on public.profiles, public.progres_baca, public.bookmark, public.jurnal_literasi to authenticated;
+grant select on public.kategori, public.buku, public.jurnal_literasi, public.jurnal_like, public.pengaturan_umum to anon, authenticated;
+grant select, insert, update, delete on public.profiles, public.progres_baca, public.bookmark, public.jurnal_literasi, public.sirkulasi_fisik to authenticated;
+grant insert, delete on public.jurnal_like to authenticated;
 grant insert, update, delete on public.buku, public.kategori, public.pengaturan_umum to authenticated;
+
+-- RPC Papan Peringkat (Leaderboard) Pembaca & Kelas Teraktif
+create or replace function public.get_leaderboard(p_limit int default 15)
+returns table (
+  user_id uuid,
+  nama_lengkap text,
+  kelas text,
+  role text,
+  buku_selesai bigint,
+  total_jurnal bigint,
+  skor bigint
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select
+    p.id as user_id,
+    p.nama_lengkap,
+    p.kelas,
+    p.role,
+    coalesce(pb.selesai_count, 0) as buku_selesai,
+    coalesce(jl.jurnal_count, 0) as total_jurnal,
+    (coalesce(pb.selesai_count, 0) * 10 + coalesce(jl.jurnal_count, 0) * 15) as skor
+  from public.profiles p
+  left join (
+    select user_id, count(*) as selesai_count
+    from public.progres_baca
+    where status = 'selesai'
+    group by user_id
+  ) pb on pb.user_id = p.id
+  left join (
+    select user_id, count(*) as jurnal_count
+    from public.jurnal_literasi
+    where status_verifikasi = 'disetujui'
+    group by user_id
+  ) jl on jl.user_id = p.id
+  where p.role in ('siswa', 'guru')
+    and (coalesce(pb.selesai_count, 0) > 0 or coalesce(jl.jurnal_count, 0) > 0)
+  order by skor desc, buku_selesai desc, total_jurnal desc
+  limit greatest(1, least(p_limit, 50));
+$$;
+
+create or replace function public.get_leaderboard_kelas()
+returns table (
+  kelas text,
+  total_pembaca bigint,
+  buku_selesai bigint,
+  total_jurnal bigint
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select
+    p.kelas,
+    count(distinct p.id) as total_pembaca,
+    coalesce(sum(pb.selesai_count), 0)::bigint as buku_selesai,
+    coalesce(sum(jl.jurnal_count), 0)::bigint as total_jurnal
+  from public.profiles p
+  left join (
+    select user_id, count(*) as selesai_count
+    from public.progres_baca
+    where status = 'selesai'
+    group by user_id
+  ) pb on pb.user_id = p.id
+  left join (
+    select user_id, count(*) as jurnal_count
+    from public.jurnal_literasi
+    where status_verifikasi = 'disetujui'
+    group by user_id
+  ) jl on jl.user_id = p.id
+  where p.role = 'siswa'
+    and p.kelas is not null
+    and p.kelas <> ''
+  group by p.kelas
+  having coalesce(sum(pb.selesai_count), 0) > 0 or coalesce(sum(jl.jurnal_count), 0) > 0
+  order by buku_selesai desc, total_jurnal desc
+  limit 25;
+$$;
+
+grant execute on function public.get_leaderboard(int) to anon, authenticated;
+grant execute on function public.get_leaderboard_kelas() to anon, authenticated;
 notify pgrst, 'reload schema';
 
 -- ============================================================================
@@ -415,18 +586,18 @@ create policy "storage_public_read"
 create policy "storage_admin_insert"
   on storage.objects for insert
   to authenticated
-  with check ( bucket_id in ('covers', 'ebooks') and private.is_admin() );
+  with check ( bucket_id in ('covers', 'ebooks') and private.is_staff() );
 
 create policy "storage_admin_update"
   on storage.objects for update
   to authenticated
-  using ( bucket_id in ('covers', 'ebooks') and private.is_admin() )
-  with check ( bucket_id in ('covers', 'ebooks') and private.is_admin() );
+  using ( bucket_id in ('covers', 'ebooks') and private.is_staff() )
+  with check ( bucket_id in ('covers', 'ebooks') and private.is_staff() );
 
 create policy "storage_admin_delete"
   on storage.objects for delete
   to authenticated
-  using ( bucket_id in ('covers', 'ebooks') and private.is_admin() );
+  using ( bucket_id in ('covers', 'ebooks') and private.is_staff() );
 
 -- ============================================================================
 -- DATA MASTER AWAL (Kategori Mapel & Pengaturan Umum)

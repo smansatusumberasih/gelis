@@ -1,4 +1,4 @@
-export type UserRole = "siswa" | "admin";
+export type UserRole = "siswa" | "guru" | "pustakawan" | "admin";
 export type BookStatus = "tersedia" | "arsip";
 export type PdfSource = "external" | "storage";
 export type ReadingStatus = "sedang_dibaca" | "selesai";
@@ -107,4 +107,39 @@ export interface InfoSekolah {
   nama_aplikasi: string;
   portal_url: string;
   target_baca_semester: number;
+}
+
+export interface LeaderboardReader {
+  user_id: string;
+  nama_lengkap: string;
+  kelas: string | null;
+  role: UserRole;
+  buku_selesai: number;
+  total_jurnal: number;
+  skor: number;
+}
+
+export interface LeaderboardKelas {
+  kelas: string;
+  total_pembaca: number;
+  buku_selesai: number;
+  total_jurnal: number;
+}
+
+export type SirkulasiStatus = "dipinjam" | "kembali" | "terlambat";
+
+export interface SirkulasiFisik {
+  id: string;
+  buku_id: string | null;
+  judul_buku: string;
+  peminjam_id: string | null;
+  nama_peminjam: string;
+  kelas_peminjam: string | null;
+  tanggal_pinjam: string;
+  tanggal_jatuh_tempo: string;
+  tanggal_kembali: string | null;
+  perpanjangan_ke: number;
+  status: SirkulasiStatus;
+  catatan: string | null;
+  created_at: string;
 }

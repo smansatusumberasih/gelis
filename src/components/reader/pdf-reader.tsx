@@ -10,6 +10,8 @@ import {
   Minimize2,
   Save,
   X,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -48,6 +50,7 @@ export function PdfReader({
     return Math.min(Math.max(1, initialPage), totalHalaman);
   });
   const [fullscreen, setFullscreen] = useState(false);
+  const [zoom, setZoom] = useState(100);
   const [syncStatus, setSyncStatus] = useState<"idle" | "saving" | "saved">(
     "idle"
   );
@@ -58,7 +61,7 @@ export function PdfReader({
   const { embedUrl, isGoogleDrive } = normalizePdfViewerUrl(pdfUrl);
   const viewerSrc = isGoogleDrive
     ? embedUrl
-    : `${embedUrl}#page=${halaman}&toolbar=1`;
+    : `${embedUrl}#page=${halaman}&zoom=${zoom}&toolbar=1`;
 
   const syncToSupabase = useCallback(
     async (targetPage: number, markDone = false) => {
@@ -180,6 +183,30 @@ export function PdfReader({
           >
             <ChevronRight className="h-4 w-4" />
           </button>
+
+          {!isGoogleDrive && (
+            <div className="hidden items-center gap-1 sm:flex">
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.max(50, z - 25))}
+                className="rounded-lg bg-slate-800 p-1.5 text-slate-200 hover:bg-slate-700"
+                title="Perkecil"
+              >
+                <ZoomOut className="h-4 w-4" />
+              </button>
+              <span className="min-w-[42px] text-center text-[11px] font-semibold text-slate-300">
+                {zoom}%
+              </span>
+              <button
+                type="button"
+                onClick={() => setZoom((z) => Math.min(200, z + 25))}
+                className="rounded-lg bg-slate-800 p-1.5 text-slate-200 hover:bg-slate-700"
+                title="Perbesar"
+              >
+                <ZoomIn className="h-4 w-4" />
+              </button>
+            </div>
+          )}
 
           {userId && (
             <>
