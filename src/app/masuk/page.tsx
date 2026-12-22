@@ -108,7 +108,7 @@ export default function MasukPage() {
 
   return (
     <div className="mx-auto max-w-md py-6">
-      <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+      <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-6 flex flex-col items-center text-center">
           <Image
             src="/icons/logo-gelis.webp"
@@ -119,16 +119,16 @@ export default function MasukPage() {
             decoding="async"
             className="mb-3 h-14 w-14 rounded-2xl object-contain"
           />
-          <h1 className="text-xl font-bold text-slate-900">
+          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
             {mode === "login" ? "Masuk ke GELIS" : "Daftar Akun Siswa"}
           </h1>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Perpustakaan Digital SMA Negeri 1 Sumberasih
           </p>
         </div>
 
         {/* Switch Tab */}
-        <div className="mb-5 grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+        <div className="mb-5 grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-xs font-semibold dark:bg-slate-800">
           <button
             type="button"
             onClick={() => {
@@ -137,8 +137,8 @@ export default function MasukPage() {
             }}
             className={`rounded-lg py-2 transition-colors ${
               mode === "login"
-                ? "bg-white text-teal-800 shadow-xs"
-                : "text-slate-600"
+                ? "bg-white text-teal-800 shadow-xs dark:bg-slate-900 dark:text-teal-400"
+                : "text-slate-600 dark:text-slate-300"
             }`}
           >
             Masuk
@@ -151,8 +151,8 @@ export default function MasukPage() {
             }}
             className={`rounded-lg py-2 transition-colors ${
               mode === "register"
-                ? "bg-white text-teal-800 shadow-xs"
-                : "text-slate-600"
+                ? "bg-white text-teal-800 shadow-xs dark:bg-slate-900 dark:text-teal-400"
+                : "text-slate-600 dark:text-slate-300"
             }`}
           >
             Daftar Baru
@@ -160,12 +160,12 @@ export default function MasukPage() {
         </div>
 
         {errorMsg && (
-          <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
+          <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
             {errorMsg}
           </div>
         )}
         {successMsg && (
-          <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700">
+          <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
             {successMsg}
           </div>
         )}
@@ -174,7 +174,7 @@ export default function MasukPage() {
           {mode === "register" && (
             <>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Nama Lengkap
                 </label>
                 <input
@@ -183,13 +183,13 @@ export default function MasukPage() {
                   value={namaLengkap}
                   onChange={(e) => setNamaLengkap(e.target.value)}
                   placeholder="Contoh: Ahmad Fauzi"
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                     NIS / NIP
                   </label>
                   <input
@@ -197,17 +197,17 @@ export default function MasukPage() {
                     value={nisNip}
                     onChange={(e) => setNisNip(e.target.value)}
                     placeholder="Opsional"
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                     Kelas
                   </label>
                   <select
                     value={kelas}
                     onChange={(e) => setKelas(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm focus:border-teal-600 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                   >
                     {daftarKelas.map((k) => (
                       <option key={k} value={k}>
@@ -221,7 +221,7 @@ export default function MasukPage() {
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
               {mode === "login" ? "Email atau Username" : "Email Sekolah / Pribadi"}
             </label>
             <input
@@ -234,12 +234,12 @@ export default function MasukPage() {
                   ? "admin atau nama@smansasihsmart.online"
                   : "nama@smansasihsmart.online"
               }
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
               Kata Sandi
             </label>
             <input
@@ -249,7 +249,7 @@ export default function MasukPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Minimal 6 karakter"
-              className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             />
           </div>
 

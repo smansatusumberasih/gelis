@@ -81,27 +81,31 @@ export function BookFormModal({
       }
 
       // 2. Jika memilih upload PDF langsung ke bucket (opsional dengan batas ketat 10 MB)
-      if (sumberPdf === "storage" && pdfFile) {
-        if (pdfFile.size > MAX_PDF_BYTES) {
-          throw new Error(
-            "Ukuran file PDF melebihi batas maksimal 10 MB. Gunakan tautan eksternal (Google Drive) untuk file besar."
-          );
-        }
-        const uniqueName = `ebook-${Date.now()}-${crypto.randomUUID()}.pdf`;
-        const { data: uploadPdf, error: pdfErr } = await supabase.storage
-          .from("ebooks")
-          .upload(uniqueName, pdfFile, {
-            cacheControl: "31536000",
-            contentType: "application/pdf",
-            upsert: false,
-          });
-        if (pdfErr) throw pdfErr;
+      if (sumberPdf === "storage") {
+        if (pdfFile) {
+          if (pdfFile.size > MAX_PDF_BYTES) {
+            throw new Error(
+              "Ukuran file PDF melebihi batas maksimal 10 MB. Gunakan tautan eksternal (Google Drive) untuk file besar."
+            );
+          }
+          const uniqueName = `ebook-${Date.now()}-${crypto.randomUUID()}.pdf`;
+          const { data: uploadPdf, error: pdfErr } = await supabase.storage
+            .from("ebooks")
+            .upload(uniqueName, pdfFile, {
+              cacheControl: "31536000",
+              contentType: "application/pdf",
+              upsert: false,
+            });
+          if (pdfErr) throw pdfErr;
 
-        const { data: pubPdf } = supabase.storage
-          .from("ebooks")
-          .getPublicUrl(uploadPdf.path);
-        finalPdfUrl = pubPdf.publicUrl;
-        ukuranKb = Math.round(pdfFile.size / 1024);
+          const { data: pubPdf } = supabase.storage
+            .from("ebooks")
+            .getPublicUrl(uploadPdf.path);
+          finalPdfUrl = pubPdf.publicUrl;
+          ukuranKb = Math.round(pdfFile.size / 1024);
+        } else if (editingBook?.sumber_pdf !== "storage" || !finalPdfUrl) {
+          throw new Error("Pilih file PDF untuk diunggah ke penyimpanan internal.");
+        }
       }
 
       if (!finalPdfUrl) {
@@ -148,15 +152,15 @@ export function BookFormModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-xl">
-        <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
-          <h2 className="text-lg font-bold text-slate-900">
+      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-xl dark:border dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
             {editingBook ? "Edit Koleksi Buku" : "Tambah Buku Digital Baru"}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
           >
             <X className="h-5 w-5" />
           </button>
@@ -283,8 +287,8 @@ export function BookFormModal({
           </div>
 
           {/* Sumber File PDF */}
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-            <label className="mb-2 block text-xs font-bold text-slate-800">
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/60">
+            <label className="mb-2 block text-xs font-bold text-slate-800 dark:text-slate-200">
               Sumber E-Book (PDF)
             </label>
             <div className="mb-3 flex gap-2 text-xs">
@@ -294,7 +298,7 @@ export function BookFormModal({
                 className={`rounded-lg px-3 py-1.5 font-semibold ${
                   sumberPdf === "external"
                     ? "bg-teal-700 text-white"
-                    : "bg-white text-slate-600 border border-slate-200"
+                    : "border border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
                 }`}
               >
                 Tautan Eksternal / Google Drive (Disarankan)
@@ -305,7 +309,7 @@ export function BookFormModal({
                 className={`rounded-lg px-3 py-1.5 font-semibold ${
                   sumberPdf === "storage"
                     ? "bg-teal-700 text-white"
-                    : "bg-white text-slate-600 border border-slate-200"
+                    : "border border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
                 }`}
               >
                 Upload Langsung (Maks 10 MB)
@@ -319,7 +323,7 @@ export function BookFormModal({
                 value={pdfUrl}
                 onChange={(e) => setPdfUrl(e.target.value)}
                 placeholder="https://drive.google.com/file/d/.../view atau URL PDF publik"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
             ) : (
               <div className="space-y-2">
@@ -327,10 +331,10 @@ export function BookFormModal({
                   type="file"
                   accept="application/pdf"
                   onChange={(e) => setPdfFile(e.target.files?.[0] ?? null)}
-                  className="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-teal-700 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+                  className="block w-full text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-teal-700 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
                 />
                 {pdfUrl && !pdfFile && (
-                  <p className="truncate text-[11px] text-slate-500">
+                  <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
                     File saat ini: {pdfUrl}
                   </p>
                 )}
@@ -339,12 +343,12 @@ export function BookFormModal({
           </div>
 
           {/* Upload Cover WebP */}
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-            <label className="mb-1 block text-xs font-bold text-slate-800">
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/60">
+            <label className="mb-1 block text-xs font-bold text-slate-800 dark:text-slate-200">
               Sampul Buku (Otomatis dikompres ke WebP ~500px)
             </label>
             <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 border border-slate-200 hover:bg-slate-100">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
                 <Upload className="h-3.5 w-3.5" />
                 {coverFile ? coverFile.name : "Pilih Gambar Cover"}
                 <input
@@ -354,13 +358,13 @@ export function BookFormModal({
                   className="hidden"
                 />
               </label>
-              <span className="text-[11px] text-slate-500">atau URL cover:</span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">atau URL cover:</span>
               <input
                 type="url"
                 value={coverUrl}
                 onChange={(e) => setCoverUrl(e.target.value)}
                 placeholder="https://..."
-                className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs focus:border-teal-600 focus:outline-none"
+                className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
             </div>
           </div>

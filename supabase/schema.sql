@@ -179,6 +179,25 @@ create trigger trg_jurnal_updated_at
   before update on public.jurnal_literasi
   for each row execute function public.set_updated_at();
 
+create or replace function public.increment_buku_total_dibaca()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  update public.buku
+  set total_dibaca = total_dibaca + 1
+  where id = new.buku_id;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_progres_increment_dibaca on public.progres_baca;
+create trigger trg_progres_increment_dibaca
+  after insert on public.progres_baca
+  for each row execute function public.increment_buku_total_dibaca();
+
 -- Auto-insert profil saat user baru dibuat di auth.users (selalu default role 'siswa')
 create or replace function public.handle_new_user()
 returns trigger
@@ -334,11 +353,16 @@ create policy "jurnal_insert_own"
   to authenticated
   with check ( (select auth.uid()) = user_id );
 
+drop policy if exists "jurnal_update_own" on public.jurnal_literasi;
 create policy "jurnal_update_own"
   on public.jurnal_literasi for update
   to authenticated
   using ( (select auth.uid()) = user_id )
-  with check ( (select auth.uid()) = user_id );
+  with check (
+    (select auth.uid()) = user_id
+    and status_verifikasi = (select j.status_verifikasi from public.jurnal_literasi j where j.id = id)
+    and catatan_guru is not distinct from (select j.catatan_guru from public.jurnal_literasi j where j.id = id)
+  );
 
 create policy "jurnal_update_admin"
   on public.jurnal_literasi for update

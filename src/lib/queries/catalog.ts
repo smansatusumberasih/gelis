@@ -48,8 +48,12 @@ export async function fetchBukuCatalog(
 
   const trimmed = params.search?.trim();
   if (trimmed) {
-    const escaped = trimmed.replace(/[%_]/g, "\\$&");
-    query = query.or(`judul.ilike.%${escaped}%,penulis.ilike.%${escaped}%`);
+    // Hindari karakter pemisah sintaks PostgREST (.or) agar pencarian dengan koma/kurung tidak error
+    const sanitized = trimmed.replace(/[(),]/g, " ").trim();
+    const escaped = sanitized.replace(/[%_]/g, "\\$&");
+    if (escaped) {
+      query = query.or(`judul.ilike.%${escaped}%,penulis.ilike.%${escaped}%`);
+    }
   }
 
   const { data, count, error } = await query;

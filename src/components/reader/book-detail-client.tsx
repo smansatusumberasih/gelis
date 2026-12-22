@@ -95,17 +95,25 @@ export function BookDetailClient({
 
     const supabase = createClient();
     if (isBookmarked) {
-      await supabase
+      const { error } = await supabase
         .from("bookmark")
         .delete()
         .eq("user_id", userId)
         .eq("buku_id", buku.id);
+      if (error) {
+        showToast("Gagal menghapus dari favorit.", "error");
+        return;
+      }
       setIsBookmarked(false);
       showToast("Dihapus dari daftar favorit.", "info");
     } else {
-      await supabase
+      const { error } = await supabase
         .from("bookmark")
         .insert({ user_id: userId, buku_id: buku.id });
+      if (error) {
+        showToast("Gagal menyimpan ke favorit.", "error");
+        return;
+      }
       setIsBookmarked(true);
       showToast("Disimpan ke daftar favorit!", "success");
     }
@@ -161,15 +169,15 @@ export function BookDetailClient({
       <Link
         href="/"
         prefetch={false}
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-teal-700"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-teal-700 dark:text-slate-400 dark:hover:text-teal-400"
       >
         <ArrowLeft className="h-4 w-4" />
         Kembali ke Katalog
       </Link>
 
       {/* Kartu Detail Buku */}
-      <section className="grid gap-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:grid-cols-[220px_1fr] sm:p-7">
-        <div className="relative mx-auto aspect-[3/4] w-48 overflow-hidden rounded-2xl bg-slate-100 shadow-sm sm:w-full">
+      <section className="grid gap-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:grid-cols-[220px_1fr] sm:p-7 dark:border-slate-800 dark:bg-slate-900">
+        <div className="relative mx-auto aspect-[3/4] w-48 overflow-hidden rounded-2xl bg-slate-100 shadow-sm sm:w-full dark:bg-slate-800">
           {buku.cover_url ? (
             <Image
               src={buku.cover_url}
@@ -198,36 +206,36 @@ export function BookDetailClient({
                 {buku.kategori.nama}
               </span>
             )}
-            <span className="rounded-full bg-slate-100 px-3 py-0.5 text-xs font-medium text-slate-700">
+            <span className="rounded-full bg-slate-100 px-3 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
               {buku.kelas_target}
             </span>
           </div>
 
-          <h1 className="mt-3 text-2xl font-bold text-slate-900">
+          <h1 className="mt-3 text-2xl font-bold text-slate-900 dark:text-slate-100">
             {buku.judul}
           </h1>
-          <p className="mt-1 text-sm font-medium text-slate-600">
+          <p className="mt-1 text-sm font-medium text-slate-600 dark:text-slate-300">
             Oleh {buku.penulis}
             {buku.penerbit ? ` • ${buku.penerbit}` : ""}
           </p>
 
-          <div className="mt-4 flex flex-wrap gap-4 text-xs text-slate-500">
+          <div className="mt-4 flex flex-wrap gap-4 text-xs text-slate-500 dark:text-slate-400">
             <span className="inline-flex items-center gap-1.5">
-              <FileText className="h-4 w-4 text-teal-700" />
+              <FileText className="h-4 w-4 text-teal-700 dark:text-teal-400" />
               {buku.jumlah_halaman > 0
                 ? `${buku.jumlah_halaman} Halaman`
                 : "E-Book PDF"}
             </span>
             {buku.tahun_terbit && (
               <span className="inline-flex items-center gap-1.5">
-                <Calendar className="h-4 w-4 text-teal-700" />
+                <Calendar className="h-4 w-4 text-teal-700 dark:text-teal-400" />
                 Tahun {buku.tahun_terbit}
               </span>
             )}
             {buku.isbn && <span>ISBN: {buku.isbn}</span>}
           </div>
 
-          <p className="mt-4 text-sm leading-relaxed text-slate-700">
+          <p className="mt-4 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
             {buku.sinopsis || "Belum ada sinopsis untuk koleksi buku ini."}
           </p>
 
@@ -246,8 +254,8 @@ export function BookDetailClient({
               onClick={toggleBookmark}
               className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors ${
                 isBookmarked
-                  ? "border-amber-300 bg-amber-50 text-amber-800"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               }`}
             >
               <Bookmark
@@ -274,24 +282,24 @@ export function BookDetailClient({
 
       {/* Bagian Jurnal Literasi & Resensi */}
       <section className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
-          <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-            <NotebookPen className="h-5 w-5 text-teal-700" />
+        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-slate-100">
+            <NotebookPen className="h-5 w-5 text-teal-700 dark:text-teal-400" />
             Tulis Jurnal Literasi
           </h2>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Bagikan ringkasan atau pesan moral setelah membaca buku ini.
           </p>
 
           {formMsg && (
-            <div className="mt-3 rounded-xl border border-teal-200 bg-teal-50 px-3.5 py-2.5 text-xs text-teal-800">
+            <div className="mt-3 rounded-xl border border-teal-200 bg-teal-50 px-3.5 py-2.5 text-xs text-teal-800 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-200">
               {formMsg}
             </div>
           )}
 
           {!userId ? (
-            <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center">
-              <p className="text-xs text-slate-600">
+            <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center dark:border-slate-700 dark:bg-slate-800/50">
+              <p className="text-xs text-slate-600 dark:text-slate-300">
                 Masuk dengan akun siswa untuk mengirim jurnal literasi.
               </p>
               <Link
@@ -305,7 +313,7 @@ export function BookDetailClient({
           ) : (
             <form onSubmit={handleSubmitJurnal} className="mt-4 space-y-3.5">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Judul Resensi
                 </label>
                 <input
@@ -314,12 +322,12 @@ export function BookDetailClient({
                   value={judulResensi}
                   onChange={(e) => setJudulResensi(e.target.value)}
                   placeholder="Contoh: Pelajaran Berharga dari Bab 3"
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Ringkasan / Resensi Singkat
                 </label>
                 <textarea
@@ -328,13 +336,13 @@ export function BookDetailClient({
                   value={isiResensi}
                   onChange={(e) => setIsiResensi(e.target.value)}
                   placeholder="Tuliskan poin penting yang kamu pelajari..."
-                  className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                 />
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                     Kutipan Favorit (Opsional)
                   </label>
                   <input
@@ -342,17 +350,17 @@ export function BookDetailClient({
                     value={kutipan}
                     onChange={(e) => setKutipan(e.target.value)}
                     placeholder="Kalimat paling berkesan..."
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                     Penilaian (1–5 Bintang)
                   </label>
                   <select
                     value={rating}
                     onChange={(e) => setRating(Number(e.target.value))}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                   >
                     {[5, 4, 3, 2, 1].map((n) => (
                       <option key={n} value={n}>
@@ -376,13 +384,13 @@ export function BookDetailClient({
         </div>
 
         {/* Daftar Resensi Siswa */}
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
-          <h2 className="text-lg font-bold text-slate-900">
+        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
             Resensi Pembaca ({jurnals.length})
           </h2>
 
           {jurnals.length === 0 ? (
-            <p className="mt-4 text-xs text-slate-500">
+            <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
               Belum ada resensi untuk buku ini. Jadilah yang pertama menulis!
             </p>
           ) : (
@@ -390,26 +398,33 @@ export function BookDetailClient({
               {jurnals.map((item) => (
                 <article
                   key={item.id}
-                  className="rounded-2xl border border-slate-100 bg-slate-50 p-4"
+                  className="rounded-2xl border border-slate-100 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/60"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-bold text-slate-900">
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                       {item.judul_resensi}
                     </h3>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
-                      <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
-                      {item.rating}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {item.status_verifikasi === "menunggu" && (
+                        <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+                          Menunggu Verifikasi
+                        </span>
+                      )}
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                        <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
+                        {item.rating}
+                      </span>
+                    </div>
                   </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-slate-700">
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
                     {item.isi_resensi}
                   </p>
                   {item.kutipan_favorit && (
-                    <blockquote className="mt-2 border-l-2 border-teal-600 pl-2.5 text-xs italic text-slate-600">
+                    <blockquote className="mt-2 border-l-2 border-teal-600 pl-2.5 text-xs italic text-slate-600 dark:text-slate-400">
                       &ldquo;{item.kutipan_favorit}&rdquo;
                     </blockquote>
                   )}
-                  <div className="mt-2.5 flex items-center justify-between text-[11px] text-slate-500">
+                  <div className="mt-2.5 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
                     <span>
                       {item.profiles?.nama_lengkap || "Siswa"}{" "}
                       {item.profiles?.kelas ? `(${item.profiles.kelas})` : ""}

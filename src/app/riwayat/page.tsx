@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import useSWR from "swr";
 import {
   Award,
@@ -15,14 +15,47 @@ import {
   Sparkles,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { getMasterCache, setMasterCache } from "@/lib/cache/local-master";
 import { formatTanggalIndonesia } from "@/lib/utils/pdf-url";
-import type { ProgresBaca } from "@/types/database";
+import type { InfoSekolah, ProgresBaca } from "@/types/database";
 
 const PAGE_SIZE = 20;
-const TARGET_SEMESTER = 4;
+const DEFAULT_TARGET_SEMESTER = 4;
 
 export default function RiwayatPage() {
   const [page, setPage] = useState(1);
+  const [targetSemester, setTargetSemester] = useState(DEFAULT_TARGET_SEMESTER);
+
+  useEffect(() => {
+    let active = true;
+    const cached = getMasterCache<InfoSekolah>("info_sekolah");
+    if (cached?.target_baca_semester) {
+      Promise.resolve().then(() => {
+        if (active) setTargetSemester(cached.target_baca_semester);
+      });
+      return () => {
+        active = false;
+      };
+    }
+
+    const supabase = createClient();
+    supabase
+      .from("pengaturan_umum")
+      .select("nilai")
+      .eq("kunci", "info_sekolah")
+      .maybeSingle()
+      .then(({ data }) => {
+        const info = data?.nilai as InfoSekolah | undefined;
+        if (active && info?.target_baca_semester) {
+          setTargetSemester(info.target_baca_semester);
+          setMasterCache("info_sekolah", info);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const { data, isLoading } = useSWR(
     ["riwayat-baca", page],
@@ -83,7 +116,7 @@ export default function RiwayatPage() {
   const approvedJurnals = data?.approvedJurnalCount ?? 0;
   const targetPct = Math.min(
     100,
-    Math.round((completed / TARGET_SEMESTER) * 100)
+    Math.round((completed / targetSemester) * 100)
   );
 
   const badges = [
@@ -101,8 +134,8 @@ export default function RiwayatPage() {
     },
     {
       label: "Bintang Literasi",
-      desc: `Capai target ${TARGET_SEMESTER} buku`,
-      unlocked: completed >= TARGET_SEMESTER,
+      desc: `Capai target ${targetSemester} buku`,
+      unlocked: completed >= targetSemester,
       icon: Award,
     },
     {
@@ -182,7 +215,7 @@ export default function RiwayatPage() {
                   Target Semester
                 </p>
                 <p className="mt-0.5 text-lg font-bold text-slate-900 dark:text-slate-100">
-                  {completed} / {TARGET_SEMESTER} Buku Selesai
+                  {completed} / {targetSemester} Buku Selesai
                 </p>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                   {approvedJurnals} jurnal literasi telah disetujui

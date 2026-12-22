@@ -22,8 +22,17 @@ import {
 } from "@/lib/queries/catalog";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { formatTanggalIndonesia } from "@/lib/utils/pdf-url";
+import { useToast } from "@/components/providers/toast-provider";
 import { BookFormModal } from "@/components/admin/book-form-modal";
 import type { BukuDetail, JurnalLiterasi, Kategori } from "@/types/database";
+
+function extractStoragePath(publicUrl: string | null | undefined, bucket: string): string | null {
+  if (!publicUrl) return null;
+  const marker = `/storage/v1/object/public/${bucket}/`;
+  const idx = publicUrl.indexOf(marker);
+  if (idx === -1) return null;
+  return decodeURIComponent(publicUrl.slice(idx + marker.length).split("?")[0]);
+}
 
 // Lazy load komponen grafik & export Excel di sisi browser
 const LiteracyStatsChart = dynamic(
@@ -43,6 +52,7 @@ const ExportRecapButton = dynamic(
 );
 
 export default function AdminPage() {
+  const { showToast } = useToast();
   const [authorized, setAuthorized] = useState<boolean | null>(null);
   const [activeTab, setActiveTab] = useState<"buku" | "rekap">("buku");
   const [searchInput, setSearchInput] = useState("");
@@ -159,33 +169,63 @@ export default function AdminPage() {
   async function handleDeleteBook(id: string, judul: string) {
     if (!window.confirm(`Hapus buku "${judul}" secara permanen?`)) return;
     const supabase = createClient();
-    await supabase.from("buku").delete().eq("id", id);
+
+    // Ambil URL cover & PDF untuk membersihkan file yatim di Supabase Storage
+    const { data: bookRow } = await supabase
+      .from("buku")
+      .select("cover_url, pdf_url, sumber_pdf")
+      .eq("id", id)
+      .maybeSingle();
+
+    const { error } = await supabase.from("buku").delete().eq("id", id);
+    if (error) {
+      showToast("Gagal menghapus buku: " + error.message, "error");
+      return;
+    }
+
+    const coverPath = extractStoragePath(bookRow?.cover_url, "covers");
+    if (coverPath) {
+      await supabase.storage.from("covers").remove([coverPath]);
+    }
+    if (bookRow?.sumber_pdf === "storage") {
+      const pdfPath = extractStoragePath(bookRow?.pdf_url, "ebooks");
+      if (pdfPath) {
+        await supabase.storage.from("ebooks").remove([pdfPath]);
+      }
+    }
+
+    showToast(`Buku "${judul}" berhasil dihapus.`, "success");
     mutateBooks();
   }
 
   async function handleApproveJurnal(id: string) {
     const supabase = createClient();
-    await supabase
+    const { error } = await supabase
       .from("jurnal_literasi")
       .update({ status_verifikasi: "disetujui" })
       .eq("id", id);
+    if (error) {
+      showToast("Gagal menyetujui jurnal: " + error.message, "error");
+      return;
+    }
+    showToast("Jurnal literasi disetujui!", "success");
     mutateRecap();
   }
 
   if (authorized === null) {
     return (
-      <div className="h-64 animate-pulse rounded-3xl border border-slate-200 bg-white" />
+      <div className="h-64 animate-pulse rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
     );
   }
 
   if (!authorized) {
     return (
-      <div className="mx-auto max-w-lg rounded-3xl border border-amber-200 bg-amber-50 p-8 text-center">
+      <div className="mx-auto max-w-lg rounded-3xl border border-amber-200 bg-amber-50 p-8 text-center dark:border-amber-800/60 dark:bg-amber-950/40">
         <ShieldAlert className="mx-auto mb-3 h-10 w-10 text-amber-600" />
-        <h1 className="text-lg font-bold text-slate-900">
+        <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100">
           Akses Terbatas — Panel Pustakawan
         </h1>
-        <p className="mt-1 text-xs text-slate-600">
+        <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
           Halaman ini hanya dapat diakses oleh akun dengan peran{" "}
           <strong>admin</strong>.
         </p>
@@ -204,23 +244,23 @@ export default function AdminPage() {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900 dark:text-slate-100">
             <ShieldCheck className="h-6 w-6 text-amber-600" />
             Panel Admin & Pustakawan
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             Kelola koleksi e-book GELIS dan verifikasi jurnal literasi siswa.
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl bg-slate-200/70 p-1 text-xs font-semibold">
+        <div className="inline-flex rounded-xl bg-slate-200/70 p-1 text-xs font-semibold dark:bg-slate-800">
           <button
             type="button"
             onClick={() => setActiveTab("buku")}
             className={`rounded-lg px-3.5 py-2 ${
               activeTab === "buku"
-                ? "bg-white text-teal-800 shadow-xs"
-                : "text-slate-600"
+                ? "bg-white text-teal-800 shadow-xs dark:bg-slate-900 dark:text-teal-400"
+                : "text-slate-600 dark:text-slate-300"
             }`}
           >
             Koleksi Buku
@@ -230,8 +270,8 @@ export default function AdminPage() {
             onClick={() => setActiveTab("rekap")}
             className={`rounded-lg px-3.5 py-2 ${
               activeTab === "rekap"
-                ? "bg-white text-teal-800 shadow-xs"
-                : "text-slate-600"
+                ? "bg-white text-teal-800 shadow-xs dark:bg-slate-900 dark:text-teal-400"
+                : "text-slate-600 dark:text-slate-300"
             }`}
           >
             Rekap & Jurnal
@@ -252,7 +292,7 @@ export default function AdminPage() {
                   setBookPage(1);
                 }}
                 placeholder="Cari judul atau penulis..."
-                className="w-full rounded-xl border border-slate-200 bg-white py-2 pr-4 pl-10 text-sm focus:border-teal-600 focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-white py-2 pr-4 pl-10 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               />
             </div>
 
@@ -269,9 +309,9 @@ export default function AdminPage() {
             </button>
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
+              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
                 <tr>
                   <th className="px-4 py-3">Judul & Penulis</th>
                   <th className="px-4 py-3">Kategori</th>
@@ -280,12 +320,12 @@ export default function AdminPage() {
                   <th className="px-4 py-3 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {loadingBooks ? (
                   <tr>
                     <td
                       colSpan={5}
-                      className="px-4 py-8 text-center text-xs text-slate-500"
+                      className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400"
                     >
                       Memuat daftar koleksi...
                     </td>
@@ -294,36 +334,36 @@ export default function AdminPage() {
                   <tr>
                     <td
                       colSpan={5}
-                      className="px-4 py-8 text-center text-xs text-slate-500"
+                      className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400"
                     >
                       Belum ada koleksi buku.
                     </td>
                   </tr>
                 ) : (
                   bookData.items.map((item) => (
-                    <tr key={item.id} className="hover:bg-slate-50/70">
+                    <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                       <td className="px-4 py-3">
                         <Link
                           href={`/buku/${item.id}`}
                           prefetch={false}
-                          className="font-semibold text-slate-900 hover:text-teal-700"
+                          className="font-semibold text-slate-900 hover:text-teal-700 dark:text-slate-100 dark:hover:text-teal-400"
                         >
                           {item.judul}
                         </Link>
-                        <p className="text-xs text-slate-500">{item.penulis}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">{item.penulis}</p>
                       </td>
-                      <td className="px-4 py-3 text-xs text-slate-600">
+                      <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
                         {item.kategori?.nama || "-"}
                       </td>
-                      <td className="px-4 py-3 text-xs text-slate-600">
+                      <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
                         {item.kelas_target}
                       </td>
                       <td className="px-4 py-3">
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                             item.status === "tersedia"
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-slate-200 text-slate-700"
+                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                              : "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
                           }`}
                         >
                           {item.status}
@@ -334,7 +374,7 @@ export default function AdminPage() {
                           <button
                             type="button"
                             onClick={() => handleEditBook(item.id)}
-                            className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100"
+                            className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
                             title="Edit buku"
                           >
                             <Edit3 className="h-4 w-4" />
@@ -342,7 +382,7 @@ export default function AdminPage() {
                           <button
                             type="button"
                             onClick={() => handleDeleteBook(item.id, item.judul)}
-                            className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
+                            className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950"
                             title="Hapus buku"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -362,7 +402,7 @@ export default function AdminPage() {
                 type="button"
                 disabled={bookPage <= 1}
                 onClick={() => setBookPage((p) => p - 1)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium disabled:opacity-40"
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900"
               >
                 Sebelumnya
               </button>
@@ -370,7 +410,7 @@ export default function AdminPage() {
                 type="button"
                 disabled={bookPage * CATALOG_PAGE_SIZE >= (bookData?.total ?? 0)}
                 onClick={() => setBookPage((p) => p + 1)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium disabled:opacity-40"
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900"
               >
                 Berikutnya
               </button>
@@ -380,10 +420,10 @@ export default function AdminPage() {
       ) : (
         <section className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-bold text-slate-900">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
               Rekap & Verifikasi Jurnal Literasi
             </h2>
-            <ExportRecapButton rows={recapData?.jurnals ?? []} />
+            <ExportRecapButton totalCount={recapData?.totalJurnals ?? 0} />
           </div>
 
           <LiteracyStatsChart
@@ -393,9 +433,9 @@ export default function AdminPage() {
             totalJurnalMenunggu={recapData?.totalMenunggu ?? 0}
           />
 
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs">
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
+              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
                 <tr>
                   <th className="px-4 py-3">Siswa</th>
                   <th className="px-4 py-3">Buku & Resensi</th>
@@ -404,12 +444,12 @@ export default function AdminPage() {
                   <th className="px-4 py-3 text-right">Verifikasi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {loadingRecap ? (
                   <tr>
                     <td
                       colSpan={5}
-                      className="px-4 py-8 text-center text-xs text-slate-500"
+                      className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400"
                     >
                       Memuat rekap literasi...
                     </td>
@@ -418,39 +458,39 @@ export default function AdminPage() {
                   <tr>
                     <td
                       colSpan={5}
-                      className="px-4 py-8 text-center text-xs text-slate-500"
+                      className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400"
                     >
                       Belum ada jurnal literasi masuk.
                     </td>
                   </tr>
                 ) : (
                   recapData.jurnals.map((j) => (
-                    <tr key={j.id} className="hover:bg-slate-50/70">
+                    <tr key={j.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-slate-900">
+                        <p className="font-semibold text-slate-900 dark:text-slate-100">
                           {j.profiles?.nama_lengkap || "Siswa"}
                         </p>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
                           {j.profiles?.kelas || "-"}
                         </p>
                       </td>
                       <td className="px-4 py-3">
-                        <p className="text-xs font-semibold text-teal-700">
+                        <p className="text-xs font-semibold text-teal-700 dark:text-teal-400">
                           {j.buku?.judul || "Buku"}
                         </p>
-                        <p className="font-medium text-slate-800">
+                        <p className="font-medium text-slate-800 dark:text-slate-200">
                           {j.judul_resensi}
                         </p>
                       </td>
-                      <td className="px-4 py-3 text-xs text-slate-500">
+                      <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
                         {formatTanggalIndonesia(j.created_at)}
                       </td>
                       <td className="px-4 py-3">
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                             j.status_verifikasi === "disetujui"
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-amber-100 text-amber-800"
+                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                              : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
                           }`}
                         >
                           {j.status_verifikasi}
@@ -481,7 +521,7 @@ export default function AdminPage() {
                 type="button"
                 disabled={jurnalPage <= 1}
                 onClick={() => setJurnalPage((p) => p - 1)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium disabled:opacity-40"
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900"
               >
                 Sebelumnya
               </button>
@@ -492,7 +532,7 @@ export default function AdminPage() {
                   (recapData?.totalJurnals ?? 0)
                 }
                 onClick={() => setJurnalPage((p) => p + 1)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium disabled:opacity-40"
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900"
               >
                 Berikutnya
               </button>

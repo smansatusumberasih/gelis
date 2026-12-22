@@ -27,11 +27,11 @@ export function LiteracyStatsChart({
   const maxVal = Math.max(1, ...bars.map((b) => b.value));
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-      <h3 className="text-sm font-bold text-slate-900">
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
         Grafik Ringkasan Aktivitas Literasi
       </h3>
-      <p className="mt-0.5 text-xs text-slate-500">
+      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
         Distribusi koleksi buku, sesi baca, dan status verifikasi jurnal.
       </p>
 
@@ -41,10 +41,10 @@ export function LiteracyStatsChart({
           return (
             <div key={bar.label} className="space-y-1">
               <div className="flex justify-between text-xs">
-                <span className="font-medium text-slate-700">{bar.label}</span>
-                <span className="font-bold text-slate-900">{bar.value}</span>
+                <span className="font-medium text-slate-700 dark:text-slate-300">{bar.label}</span>
+                <span className="font-bold text-slate-900 dark:text-slate-100">{bar.value}</span>
               </div>
-              <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100">
+              <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                 <div
                   className="h-full rounded-full transition-all duration-500"
                   style={{ width: `${widthPct}%`, backgroundColor: bar.color }}
