@@ -326,7 +326,6 @@ export default function AdminPage() {
     : ([
         { id: "buku", label: "Koleksi Buku" },
         { id: "rekap", label: "Rekap" },
-        { id: "anggota", label: "Anggota" },
         { id: "sirkulasi", label: "Sirkulasi Fisik" },
       ] as const);
 
@@ -341,7 +340,7 @@ export default function AdminPage() {
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             {isAdmin
               ? "Kontrol penuh sistem, koleksi e-book, moderasi jurnal, anggota, sirkulasi, dan pengaturan."
-              : "Kelola penambahan koleksi buku, data anggota, sirkulasi peminjaman, dan rekap literasi."}
+              : "Kelola penambahan koleksi buku, sirkulasi peminjaman buku, dan rekap literasi."}
           </p>
         </div>
 
@@ -706,7 +705,9 @@ export default function AdminPage() {
         </section>
       )}
 
-      {activeTab === "anggota" && <MembersManager currentRole={currentRole} />}
+      {activeTab === "anggota" && isAdmin && (
+        <MembersManager currentRole={currentRole} />
+      )}
 
       {activeTab === "sirkulasi" && <CirculationManager />}
 
