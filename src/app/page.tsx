@@ -29,10 +29,11 @@ async function KatalogContent() {
   let initialKategori: Kategori[] = [];
   let latestJurnals: JurnalLiterasi[] = [];
   let totalJurnal = 0;
+  let isLoggedIn = false;
 
   try {
     const supabase = await createServerSupabaseClient();
-    const [catalogRes, kategoriRes, jurnalRes] = await Promise.all([
+    const [catalogRes, kategoriRes, jurnalRes, userRes] = await Promise.all([
       fetchBukuCatalog(supabase, { page: 1 }),
       fetchAllKategori(supabase),
       supabase
@@ -44,12 +45,14 @@ async function KatalogContent() {
         .eq("status_verifikasi", "disetujui")
         .order("created_at", { ascending: false })
         .limit(3),
+      supabase.auth.getUser(),
     ]);
     initialItems = catalogRes.items;
     initialTotal = catalogRes.total;
     initialKategori = kategoriRes;
     latestJurnals = (jurnalRes.data as unknown as JurnalLiterasi[]) ?? [];
     totalJurnal = jurnalRes.count ?? 0;
+    isLoggedIn = Boolean(userRes.data.user);
   } catch {
     // Tetap render halaman dengan state kosong jika env Supabase belum diisi saat build/preview
   }
@@ -74,13 +77,15 @@ async function KatalogContent() {
                 <NotebookPen className="h-3.5 w-3.5" />
                 Baca Jurnal Siswa
               </Link>
-              <Link
-                href="/masuk"
-                prefetch={false}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-4 py-2 text-xs font-semibold text-white backdrop-blur hover:bg-white/20"
-              >
-                Masuk Anggota
-              </Link>
+              {!isLoggedIn && (
+                <Link
+                  href="/masuk"
+                  prefetch={false}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-4 py-2 text-xs font-semibold text-white backdrop-blur hover:bg-white/20"
+                >
+                  Masuk Anggota
+                </Link>
+              )}
             </div>
           </div>
 
