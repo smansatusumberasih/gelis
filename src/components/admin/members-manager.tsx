@@ -21,6 +21,10 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [importing, setImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [nama, setNama] = useState("");
   const [email, setEmail] = useState("");
@@ -107,28 +111,50 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
       const sheet = wb.Sheets[wb.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet);
 
-      const mapped = rows.map((r) => ({
-        nama_lengkap: String(r.nama_lengkap ?? r.Nama ?? r.nama ?? "").trim(),
-        email: String(r.email ?? r.Email ?? "").trim(),
-        password: String(r.password ?? r.Password ?? "Smansasih123!").trim(),
-        nis_nip: String(r.nis_nip ?? r.NIS ?? r.NIP ?? "").trim(),
-        kelas: String(r.kelas ?? r.Kelas ?? "").trim(),
-        role: String(r.role ?? r.Role ?? "siswa").trim().toLowerCase(),
-      }));
+      const mapped = rows
+        .map((r) => ({
+          nama_lengkap: String(r.nama_lengkap ?? r.Nama ?? r.nama ?? "").trim(),
+          email: String(r.email ?? r.Email ?? "").trim(),
+          password: String(r.password ?? r.Password ?? "Smansasih123!").trim(),
+          nis_nip: String(r.nis_nip ?? r.NIS ?? r.NIP ?? "").trim(),
+          kelas: String(r.kelas ?? r.Kelas ?? "").trim(),
+          role: String(r.role ?? r.Role ?? "siswa").trim().toLowerCase(),
+        }))
+        .filter((r) => r.nama_lengkap || r.nis_nip || r.email);
 
-      const res = await fetch("/api/admin/users", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ users: mapped }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Gagal mengimpor anggota.");
+      if (mapped.length === 0) {
+        throw new Error("Berkas Excel/CSV kosong atau format kolom tidak sesuai.");
+      }
+
+      const BATCH_SIZE = 50;
+      let totalCreated = 0;
+      let totalSkipped = 0;
+
+      setImportProgress({ done: 0, total: mapped.length });
+
+      for (let i = 0; i < mapped.length; i += BATCH_SIZE) {
+        const chunk = mapped.slice(i, i + BATCH_SIZE);
+        const res = await fetch("/api/admin/users", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ users: chunk }),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || "Gagal mengimpor anggota.");
+
+        totalCreated += Number(json.created ?? 0);
+        totalSkipped += Array.isArray(json.errors) ? json.errors.length : 0;
+        setImportProgress({
+          done: Math.min(i + chunk.length, mapped.length),
+          total: mapped.length,
+        });
+      }
 
       showToast(
-        `Berhasil mengimpor ${json.created} akun.${
-          json.errors?.length ? ` (${json.errors.length} dilewati)` : ""
+        `Berhasil mengimpor ${totalCreated} dari ${mapped.length} akun.${
+          totalSkipped ? ` (${totalSkipped} dilewati)` : ""
         }`,
-        json.created > 0 ? "success" : "info"
+        totalCreated > 0 ? "success" : "info"
       );
       mutate();
     } catch (err) {
@@ -138,6 +164,7 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
       );
     } finally {
       setImporting(false);
+      setImportProgress(null);
       e.target.value = "";
     }
   }
@@ -208,7 +235,9 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
             ) : (
               <Upload className="h-3.5 w-3.5" />
             )}
-            Impor Excel/CSV
+            {importProgress
+              ? `Mengimpor ${importProgress.done}/${importProgress.total}...`
+              : "Impor Excel/CSV"}
             <input
               type="file"
               accept=".xlsx,.xls,.csv"
