@@ -11,12 +11,10 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
   fetchAllKategori,
   fetchBukuCatalog,
-  fetchPopularBuku,
 } from "@/lib/queries/catalog";
 import { CatalogClient } from "@/components/catalog/catalog-client";
 import { CatalogSkeleton } from "@/components/catalog/catalog-skeleton";
 import { LatestJournals } from "@/components/catalog/latest-journals";
-import { PopularShelf } from "@/components/catalog/popular-shelf";
 import { QuickResumeBanner } from "@/components/catalog/quick-resume-banner";
 import type {
   BukuKatalogItem,
@@ -30,16 +28,14 @@ async function KatalogContent() {
   let initialItems: BukuKatalogItem[] = [];
   let initialTotal = 0;
   let initialKategori: Kategori[] = [];
-  let popularItems: BukuKatalogItem[] = [];
   let latestJurnals: JurnalLiterasi[] = [];
   let totalJurnal = 0;
 
   try {
     const supabase = await createServerSupabaseClient();
-    const [catalogRes, kategoriRes, popularRes, jurnalRes] = await Promise.all([
+    const [catalogRes, kategoriRes, jurnalRes] = await Promise.all([
       fetchBukuCatalog(supabase, { page: 1 }),
       fetchAllKategori(supabase),
-      fetchPopularBuku(supabase, 6),
       supabase
         .from("jurnal_literasi")
         .select(
@@ -53,7 +49,6 @@ async function KatalogContent() {
     initialItems = catalogRes.items;
     initialTotal = catalogRes.total;
     initialKategori = kategoriRes;
-    popularItems = popularRes;
     latestJurnals = (jurnalRes.data as unknown as JurnalLiterasi[]) ?? [];
     totalJurnal = jurnalRes.count ?? 0;
   } catch {
@@ -118,7 +113,6 @@ async function KatalogContent() {
       </section>
 
       <QuickResumeBanner />
-      <PopularShelf items={popularItems} />
       <CatalogClient
         initialItems={initialItems}
         initialTotal={initialTotal}

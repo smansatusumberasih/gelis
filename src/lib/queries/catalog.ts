@@ -78,19 +78,3 @@ export async function fetchAllKategori(
   if (error) throw error;
   return (data as Kategori[]) ?? [];
 }
-
-export async function fetchPopularBuku(
-  supabase: SupabaseClient,
-  limit = 6
-): Promise<BukuKatalogItem[]> {
-  const { data, error } = await supabase
-    .from("buku")
-    .select(BUKU_KATALOG_COLUMNS)
-    .eq("status", "tersedia")
-    .order("total_dibaca", { ascending: false })
-    .order("created_at", { ascending: false })
-    .limit(limit);
-
-  if (error) throw error;
-  return (data as unknown as BukuKatalogItem[]) ?? [];
-}
