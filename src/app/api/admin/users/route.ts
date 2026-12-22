@@ -41,6 +41,8 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   const search = searchParams.get("search")?.trim() ?? "";
+  const roleFilter = searchParams.get("role")?.trim() ?? "";
+  const kelasFilter = searchParams.get("kelas")?.trim() ?? "";
   const page = Math.max(1, Number(searchParams.get("page") ?? 1));
   const pageSize = 25;
   const from = (page - 1) * pageSize;
@@ -54,6 +56,14 @@ export async function GET(request: NextRequest) {
     })
     .order("created_at", { ascending: false })
     .range(from, to);
+
+  if (roleFilter && roleFilter !== "semua") {
+    query = query.eq("role", roleFilter);
+  }
+
+  if (kelasFilter && kelasFilter !== "semua") {
+    query = query.eq("kelas", kelasFilter);
+  }
 
   if (search) {
     const clean = search.replace(/[(),%_]/g, " ").trim();
@@ -171,6 +181,7 @@ export async function PATCH(request: NextRequest) {
     nis_nip?: string | null;
     kelas?: string | null;
     role?: UserRole;
+    password?: string;
   };
 
   if (!body.id) {
@@ -181,14 +192,33 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "Peran tidak valid." }, { status: 400 });
   }
 
-  if (body.role === "admin" && staff.role !== "admin") {
+  const adminClient = createAdminSupabaseClient();
+  const { data: targetProfile } = await adminClient
+    .from("profiles")
+    .select("role")
+    .eq("id", body.id)
+    .maybeSingle();
+
+  if (
+    (targetProfile?.role === "admin" || body.role === "admin") &&
+    staff.role !== "admin"
+  ) {
     return NextResponse.json(
-      { error: "Hanya Admin yang dapat menetapkan peran Admin." },
+      { error: "Hanya Admin yang dapat mengubah akun atau peran Admin." },
       { status: 403 }
     );
   }
 
-  const adminClient = createAdminSupabaseClient();
+  if (body.password && body.password.trim().length >= 6) {
+    const { error: pwErr } = await adminClient.auth.admin.updateUserById(
+      body.id,
+      { password: body.password.trim() }
+    );
+    if (pwErr) {
+      return NextResponse.json({ error: pwErr.message }, { status: 500 });
+    }
+  }
+
   const updates: Record<string, unknown> = {};
   if (typeof body.nama_lengkap === "string")
     updates.nama_lengkap = body.nama_lengkap.trim();
@@ -201,6 +231,47 @@ export async function PATCH(request: NextRequest) {
     .update(updates)
     .eq("id", body.id);
 
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ ok: true });
+}
+
+export async function DELETE(request: NextRequest) {
+  const staff = await verifyStaff();
+  if (!staff) {
+    return NextResponse.json({ error: "Akses ditolak." }, { status: 403 });
+  }
+
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get("id")?.trim();
+  if (!id) {
+    return NextResponse.json({ error: "ID anggota wajib diisi." }, { status: 400 });
+  }
+
+  if (id === staff.userId) {
+    return NextResponse.json(
+      { error: "Tidak dapat menghapus akun Anda sendiri." },
+      { status: 400 }
+    );
+  }
+
+  const adminClient = createAdminSupabaseClient();
+  const { data: targetProfile } = await adminClient
+    .from("profiles")
+    .select("role")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (targetProfile?.role === "admin" && staff.role !== "admin") {
+    return NextResponse.json(
+      { error: "Hanya Admin yang dapat menghapus akun Admin." },
+      { status: 403 }
+    );
+  }
+
+  const { error } = await adminClient.auth.admin.deleteUser(id);
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
