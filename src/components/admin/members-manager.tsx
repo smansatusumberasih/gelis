@@ -146,19 +146,27 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
     const sample = [
       {
         nama_lengkap: "Budi Santoso",
-        email: "budi.santoso@smansasihsmart.online",
+        nis_nip: "20241001",
         password: "Password123!",
-        nis_nip: "12345",
         kelas: "X-1",
         role: "siswa",
+        email: "",
       },
       {
-        nama_lengkap: "Ibu Siti Aminah, S.Pd",
-        email: "siti.aminah@smansasihsmart.online",
-        password: "Password123!",
+        nama_lengkap: "Siti Aminah, S.Pd",
         nis_nip: "198501012010012001",
+        password: "Password123!",
         kelas: "",
         role: "guru",
+        email: "",
+      },
+      {
+        nama_lengkap: "Drs. Ahmad Hidayat, M.Pd",
+        nis_nip: "197205121998021002",
+        password: "Password123!",
+        kelas: "",
+        role: "kepala_sekolah",
+        email: "",
       },
     ];
     const ws = XLSX.utils.json_to_sheet(sample);
@@ -235,11 +243,18 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
             className="rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           />
           <input
-            type="email"
+            type="text"
             required
+            value={nisNip}
+            onChange={(e) => setNisNip(e.target.value)}
+            placeholder="NIS (siswa) / NIP (guru & kepsek) *"
+            className="rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+          />
+          <input
+            type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email *"
+            placeholder="Email (opsional, otomatis dari NIS/NIP)"
             className="rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           />
           <input
@@ -248,13 +263,6 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Kata Sandi *"
-            className="rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-          />
-          <input
-            type="text"
-            value={nisNip}
-            onChange={(e) => setNisNip(e.target.value)}
-            placeholder="NIS / NIP"
             className="rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           />
           <input
@@ -272,6 +280,7 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
             >
               <option value="siswa">Siswa</option>
               <option value="guru">Guru</option>
+              <option value="kepala_sekolah">Kepala Sekolah</option>
               <option value="pustakawan">Pustakawan</option>
               {currentRole === "admin" && <option value="admin">Admin</option>}
             </select>
@@ -332,6 +341,7 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
                     >
                       <option value="siswa">Siswa</option>
                       <option value="guru">Guru</option>
+                      <option value="kepala_sekolah">Kepala Sekolah</option>
                       <option value="pustakawan">Pustakawan</option>
                       {currentRole === "admin" && (
                         <option value="admin">Admin</option>

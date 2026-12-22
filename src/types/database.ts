@@ -1,4 +1,9 @@
-export type UserRole = "siswa" | "guru" | "pustakawan" | "admin";
+export type UserRole =
+  | "siswa"
+  | "guru"
+  | "kepala_sekolah"
+  | "pustakawan"
+  | "admin";
 export type BookStatus = "tersedia" | "arsip";
 export type PdfSource = "external" | "storage";
 export type ReadingStatus = "sedang_dibaca" | "selesai";

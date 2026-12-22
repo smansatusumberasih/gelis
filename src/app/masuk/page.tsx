@@ -67,9 +67,9 @@ export default function MasukPage() {
       const supabase = createClient();
 
       if (mode === "login") {
-        const rawIdentifier = email.trim();
+        const rawIdentifier = email.trim().replace(/\s+/g, "");
         const loginEmail = rawIdentifier.includes("@")
-          ? rawIdentifier
+          ? rawIdentifier.toLowerCase()
           : `${rawIdentifier.toLowerCase()}@smansasihsmart.online`;
 
         const { error } = await supabase.auth.signInWithPassword({
@@ -80,20 +80,32 @@ export default function MasukPage() {
         router.push("/");
         router.refresh();
       } else {
+        const cleanNisNip = nisNip.trim().replace(/\s+/g, "");
+        const cleanEmail = email.trim().toLowerCase();
+        const registerEmail =
+          cleanEmail ||
+          (cleanNisNip ? `${cleanNisNip.toLowerCase()}@smansasihsmart.online` : "");
+
+        if (!registerEmail) {
+          throw new Error("NIS / NIP atau Email wajib diisi.");
+        }
+
         const { error } = await supabase.auth.signUp({
-          email: email.trim(),
+          email: registerEmail,
           password,
           options: {
             data: {
               nama_lengkap: namaLengkap.trim(),
-              nis_nip: nisNip.trim(),
+              nis_nip: cleanNisNip || null,
               kelas,
             },
           },
         });
         if (error) throw error;
         setSuccessMsg(
-          "Pendaftaran berhasil! Silakan cek email untuk verifikasi atau langsung masuk jika verifikasi otomatis nonaktif."
+          `Pendaftaran berhasil! Gunakan ${
+            cleanNisNip || registerEmail
+          } sebagai username untuk masuk.`
         );
         setMode("login");
       }
@@ -190,13 +202,14 @@ export default function MasukPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    NIS / NIP
+                    NIS / NIP (Username) *
                   </label>
                   <input
                     type="text"
+                    required
                     value={nisNip}
                     onChange={(e) => setNisNip(e.target.value)}
-                    placeholder="Opsional"
+                    placeholder="NIS siswa / NIP guru"
                     className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                   />
                 </div>
@@ -222,17 +235,19 @@ export default function MasukPage() {
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-              {mode === "login" ? "Email atau Username" : "Email Sekolah / Pribadi"}
+              {mode === "login"
+                ? "Username (NIS / NIP) atau Email"
+                : "Email (Opsional jika pakai NIS/NIP)"}
             </label>
             <input
               type={mode === "login" ? "text" : "email"}
-              required
+              required={mode === "login"}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder={
                 mode === "login"
-                  ? "admin atau nama@smansasihsmart.online"
-                  : "nama@smansasihsmart.online"
+                  ? "NIS (siswa) atau NIP (guru / kepala sekolah)"
+                  : "Opsional: nama@smansasihsmart.online"
               }
               className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             />

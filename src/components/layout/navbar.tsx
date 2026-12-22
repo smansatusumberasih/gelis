@@ -99,9 +99,11 @@ export function Navbar() {
       ? "Admin"
       : profile?.role === "pustakawan"
         ? "Pustakawan"
-        : profile?.role === "guru"
-          ? "Guru"
-          : profile?.kelas || "Siswa";
+        : profile?.role === "kepala_sekolah"
+          ? "Kepala Sekolah"
+          : profile?.role === "guru"
+            ? "Guru"
+            : profile?.kelas || "Siswa";
 
   const navLinks = profile
     ? [

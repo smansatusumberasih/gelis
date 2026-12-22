@@ -104,7 +104,11 @@ export default function PeringkatPage() {
                       {r.nama_lengkap}
                     </p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      {r.role === "guru" ? "Guru" : r.kelas || "Siswa"}
+                      {r.role === "kepala_sekolah"
+                        ? "Kepala Sekolah"
+                        : r.role === "guru"
+                          ? "Guru"
+                          : r.kelas || "Siswa"}
                     </p>
                   </div>
                 </div>

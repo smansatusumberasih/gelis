@@ -5,7 +5,13 @@ import {
 } from "@/lib/supabase/server";
 import type { UserRole } from "@/types/database";
 
-const VALID_ROLES: UserRole[] = ["siswa", "guru", "pustakawan", "admin"];
+const VALID_ROLES: UserRole[] = [
+  "siswa",
+  "guru",
+  "kepala_sekolah",
+  "pustakawan",
+  "admin",
+];
 
 async function verifyStaff() {
   const supabase = await createServerSupabaseClient();
@@ -95,7 +101,11 @@ export async function POST(request: NextRequest) {
   const errors: string[] = [];
 
   for (const item of users) {
-    const email = item.email?.trim().toLowerCase();
+    const cleanNisNip = item.nis_nip?.trim().replace(/\s+/g, "") || "";
+    const rawEmail = item.email?.trim().toLowerCase() || "";
+    const email =
+      rawEmail ||
+      (cleanNisNip ? `${cleanNisNip.toLowerCase()}@smansasihsmart.online` : "");
     const nama = item.nama_lengkap?.trim();
     const password = item.password?.trim() || "Smansasih123!";
     const requestedRole = (item.role?.trim().toLowerCase() || "siswa") as UserRole;
@@ -106,7 +116,7 @@ export async function POST(request: NextRequest) {
       : "siswa";
 
     if (!email || !nama) {
-      errors.push(`Baris dilewati: nama atau email kosong.`);
+      errors.push(`Baris dilewati: nama dan NIS/NIP atau email wajib diisi.`);
       continue;
     }
 
@@ -117,13 +127,13 @@ export async function POST(request: NextRequest) {
         email_confirm: true,
         user_metadata: {
           nama_lengkap: nama,
-          nis_nip: item.nis_nip?.trim() || null,
+          nis_nip: cleanNisNip || null,
           kelas: item.kelas?.trim() || null,
         },
       });
 
     if (createErr || !createdUser.user) {
-      errors.push(`${email}: ${createErr?.message || "gagal membuat akun"}`);
+      errors.push(`${cleanNisNip || email}: ${createErr?.message || "gagal membuat akun"}`);
       continue;
     }
 
@@ -132,7 +142,7 @@ export async function POST(request: NextRequest) {
       .from("profiles")
       .update({
         nama_lengkap: nama,
-        nis_nip: item.nis_nip?.trim() || null,
+        nis_nip: cleanNisNip || null,
         kelas: item.kelas?.trim() || null,
         role: safeRole,
       })

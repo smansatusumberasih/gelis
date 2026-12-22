@@ -12,7 +12,7 @@ create table if not exists public.profiles (
   nama_lengkap text not null default 'Siswa Smansasih',
   nis_nip text,
   kelas text,
-  role text not null default 'siswa' check (role in ('siswa', 'guru', 'pustakawan', 'admin')),
+  role text not null default 'siswa' check (role in ('siswa', 'guru', 'kepala_sekolah', 'pustakawan', 'admin')),
   avatar_url text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -516,7 +516,7 @@ as $$
     where status_verifikasi = 'disetujui'
     group by user_id
   ) jl on jl.user_id = p.id
-  where p.role in ('siswa', 'guru')
+  where p.role in ('siswa', 'guru', 'kepala_sekolah')
     and (coalesce(pb.selesai_count, 0) > 0 or coalesce(jl.jurnal_count, 0) > 0)
   order by skor desc, buku_selesai desc, total_jurnal desc
   limit greatest(1, least(p_limit, 50));
