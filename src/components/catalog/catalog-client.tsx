@@ -33,9 +33,19 @@ export function CatalogClient({
   const [page, setPage] = useState(1);
   const [kategoriList, setKategoriList] = useState<Kategori[]>(initialKategori);
 
-  // Simpan master kategori di localStorage dengan TTL harian
+  // Sinkronkan master kategori ke localStorage dengan TTL harian
   useEffect(() => {
     let active = true;
+    if (initialKategori.length > 0) {
+      setMasterCache("kategori", initialKategori);
+      Promise.resolve().then(() => {
+        if (active) setKategoriList(initialKategori);
+      });
+      return () => {
+        active = false;
+      };
+    }
+
     const cached = getMasterCache<Kategori[]>("kategori");
     if (cached && cached.length > 0) {
       Promise.resolve().then(() => {
@@ -45,10 +55,7 @@ export function CatalogClient({
         active = false;
       };
     }
-    if (initialKategori.length > 0) {
-      setMasterCache("kategori", initialKategori);
-      return;
-    }
+
     const supabase = createClient();
     fetchAllKategori(supabase)
       .then((rows) => {
