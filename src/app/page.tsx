@@ -62,8 +62,8 @@ async function KatalogContent() {
           <div className="space-y-3">
             <p className="max-w-xl text-base leading-relaxed font-medium text-teal-50/95 sm:text-lg">
               Platform perpustakaan digital untuk mendukung Gerakan Literasi
-              Sekolah dengan memudahkan akses koleksi bacaan, pemantauan
-              progres, dan berbagi resensi bagi seluruh warga sekolah.
+              Sekolah dengan memudahkan akses koleksi bacaan dan berbagi resensi
+              bagi seluruh warga sekolah.
             </p>
             <div className="flex flex-wrap gap-2.5 pt-1">
               <Link
