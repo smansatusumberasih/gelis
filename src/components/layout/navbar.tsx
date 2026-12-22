@@ -111,12 +111,12 @@ export function Navbar() {
         { href: "/rak", label: "Rak Bukuku", icon: BookMarked },
         { href: "/jurnal", label: "Jurnal", icon: NotebookPen },
         { href: "/peringkat", label: "Peringkat", icon: Trophy },
-        { href: "/tentang-gls", label: "Tentang GLS", icon: Compass },
+        { href: "/tentang-gls", label: "Tentang Gelis", icon: Compass },
       ]
     : [
         { href: "/", label: "Katalog", icon: BookOpen },
         { href: "/jurnal", label: "Jurnal", icon: NotebookPen },
-        { href: "/tentang-gls", label: "Tentang GLS", icon: Compass },
+        { href: "/tentang-gls", label: "Tentang Gelis", icon: Compass },
       ];
 
   return (
