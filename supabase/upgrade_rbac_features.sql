@@ -70,16 +70,16 @@ create policy "profiles_select_own_or_admin"
 
 drop policy if exists "kategori_insert_admin" on public.kategori;
 create policy "kategori_insert_admin"
-  on public.kategori for insert to authenticated with check ( private.is_staff() );
+  on public.kategori for insert to authenticated with check ( private.is_admin() );
 
 drop policy if exists "kategori_update_admin" on public.kategori;
 create policy "kategori_update_admin"
   on public.kategori for update to authenticated
-  using ( private.is_staff() ) with check ( private.is_staff() );
+  using ( private.is_admin() ) with check ( private.is_admin() );
 
 drop policy if exists "kategori_delete_admin" on public.kategori;
 create policy "kategori_delete_admin"
-  on public.kategori for delete to authenticated using ( private.is_staff() );
+  on public.kategori for delete to authenticated using ( private.is_admin() );
 
 drop policy if exists "buku_select_tersedia" on public.buku;
 create policy "buku_select_tersedia"
@@ -97,7 +97,7 @@ create policy "buku_update_admin"
 
 drop policy if exists "buku_delete_admin" on public.buku;
 create policy "buku_delete_admin"
-  on public.buku for delete to authenticated using ( private.is_staff() );
+  on public.buku for delete to authenticated using ( private.is_admin() );
 
 drop policy if exists "progres_select_own_or_admin" on public.progres_baca;
 create policy "progres_select_own_or_admin"
@@ -162,7 +162,7 @@ create policy "sirkulasi_staff_delete"
 drop policy if exists "pengaturan_admin_all" on public.pengaturan_umum;
 create policy "pengaturan_admin_all"
   on public.pengaturan_umum for all to authenticated
-  using ( private.is_staff() ) with check ( private.is_staff() );
+  using ( private.is_admin() ) with check ( private.is_admin() );
 
 drop policy if exists "storage_admin_insert" on storage.objects;
 create policy "storage_admin_insert"

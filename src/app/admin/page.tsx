@@ -72,7 +72,19 @@ const CirculationManager = dynamic(
   { ssr: false }
 );
 
-type AdminTab = "buku" | "rekap" | "analitik" | "anggota" | "sirkulasi";
+const SystemSettings = dynamic(
+  () =>
+    import("@/components/admin/system-settings").then((m) => m.SystemSettings),
+  { ssr: false }
+);
+
+type AdminTab =
+  | "buku"
+  | "rekap"
+  | "analitik"
+  | "anggota"
+  | "sirkulasi"
+  | "pengaturan";
 
 export default function AdminPage() {
   const { showToast } = useToast();
@@ -301,29 +313,40 @@ export default function AdminPage() {
     );
   }
 
+  const isAdmin = currentRole === "admin";
+  const visibleTabs = isAdmin
+    ? ([
+        { id: "buku", label: "Koleksi Buku" },
+        { id: "rekap", label: "Moderasi & Rekap" },
+        { id: "analitik", label: "Analitik" },
+        { id: "anggota", label: "Anggota" },
+        { id: "sirkulasi", label: "Sirkulasi Fisik" },
+        { id: "pengaturan", label: "Pengaturan Sistem" },
+      ] as const)
+    : ([
+        { id: "buku", label: "Koleksi Buku" },
+        { id: "rekap", label: "Rekap" },
+        { id: "anggota", label: "Anggota" },
+        { id: "sirkulasi", label: "Sirkulasi Fisik" },
+      ] as const);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900 dark:text-slate-100">
             <ShieldCheck className="h-6 w-6 text-amber-600" />
-            Panel Admin & Pustakawan
+            {isAdmin ? "Panel Administrator Sistem" : "Panel Pustakawan"}
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Kelola koleksi e-book GELIS dan verifikasi jurnal literasi siswa.
+            {isAdmin
+              ? "Kontrol penuh sistem, koleksi e-book, moderasi jurnal, anggota, sirkulasi, dan pengaturan."
+              : "Kelola penambahan koleksi buku, data anggota, sirkulasi peminjaman, dan rekap literasi."}
           </p>
         </div>
 
         <div className="inline-flex flex-wrap rounded-xl bg-slate-200/70 p-1 text-xs font-semibold dark:bg-slate-800">
-          {(
-            [
-              { id: "buku", label: "Koleksi Buku" },
-              { id: "rekap", label: "Moderasi & Rekap" },
-              { id: "analitik", label: "Analitik" },
-              { id: "anggota", label: "Anggota" },
-              { id: "sirkulasi", label: "Sirkulasi Fisik" },
-            ] as const
-          ).map((t) => (
+          {visibleTabs.map((t) => (
             <button
               key={t.id}
               type="button"
@@ -440,14 +463,16 @@ export default function AdminPage() {
                           >
                             <Edit3 className="h-4 w-4" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteBook(item.id, item.judul)}
-                            className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950"
-                            title="Hapus buku"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteBook(item.id, item.judul)}
+                              className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950"
+                              title="Hapus buku"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -571,14 +596,16 @@ export default function AdminPage() {
                               Setujui
                             </button>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteJurnal(j.id)}
-                            title="Hapus resensi"
-                            className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteJurnal(j.id)}
+                              title="Hapus resensi"
+                              className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -614,7 +641,7 @@ export default function AdminPage() {
         </section>
       )}
 
-      {activeTab === "analitik" && (
+      {activeTab === "analitik" && isAdmin && (
         <section className="space-y-5">
           <LiteracyStatsChart
             totalBuku={bookData?.total ?? 0}
@@ -682,6 +709,8 @@ export default function AdminPage() {
       {activeTab === "anggota" && <MembersManager currentRole={currentRole} />}
 
       {activeTab === "sirkulasi" && <CirculationManager />}
+
+      {activeTab === "pengaturan" && isAdmin && <SystemSettings />}
 
       {showModal && (
         <BookFormModal

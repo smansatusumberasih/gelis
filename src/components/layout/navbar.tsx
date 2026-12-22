@@ -178,7 +178,7 @@ export function Navbar() {
               }`}
             >
               <ShieldCheck className="h-4 w-4" />
-              Kelola
+              {profile?.role === "admin" ? "Admin" : "Pustakawan"}
             </Link>
           )}
         </nav>
@@ -287,7 +287,9 @@ export function Navbar() {
                 className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-amber-700 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/40"
               >
                 <ShieldCheck className="h-4 w-4" />
-                Panel Kelola
+                {profile?.role === "admin"
+                  ? "Panel Administrator"
+                  : "Panel Pustakawan"}
               </Link>
             )}
           </nav>

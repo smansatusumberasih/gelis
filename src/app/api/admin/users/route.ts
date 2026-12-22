@@ -119,9 +119,11 @@ export async function POST(request: NextRequest) {
     const nama = item.nama_lengkap?.trim();
     const password = item.password?.trim() || "Smansasih123!";
     const requestedRole = (item.role?.trim().toLowerCase() || "siswa") as UserRole;
+    const isPrivilegedRole =
+      requestedRole === "admin" || requestedRole === "pustakawan";
     const safeRole: UserRole = VALID_ROLES.includes(requestedRole)
-      ? requestedRole === "admin" && staff.role !== "admin"
-        ? "pustakawan"
+      ? isPrivilegedRole && staff.role !== "admin"
+        ? "siswa"
         : requestedRole
       : "siswa";
 
@@ -200,11 +202,17 @@ export async function PATCH(request: NextRequest) {
     .maybeSingle();
 
   if (
-    (targetProfile?.role === "admin" || body.role === "admin") &&
+    (targetProfile?.role === "admin" ||
+      targetProfile?.role === "pustakawan" ||
+      body.role === "admin" ||
+      body.role === "pustakawan") &&
     staff.role !== "admin"
   ) {
     return NextResponse.json(
-      { error: "Hanya Admin yang dapat mengubah akun atau peran Admin." },
+      {
+        error:
+          "Hanya Administrator yang dapat mengubah akun atau peran Pustakawan/Admin.",
+      },
       { status: 403 }
     );
   }
@@ -264,9 +272,15 @@ export async function DELETE(request: NextRequest) {
     .eq("id", id)
     .maybeSingle();
 
-  if (targetProfile?.role === "admin" && staff.role !== "admin") {
+  if (
+    (targetProfile?.role === "admin" || targetProfile?.role === "pustakawan") &&
+    staff.role !== "admin"
+  ) {
     return NextResponse.json(
-      { error: "Hanya Admin yang dapat menghapus akun Admin." },
+      {
+        error:
+          "Hanya Administrator yang dapat menghapus akun Pustakawan atau Admin.",
+      },
       { status: 403 }
     );
   }

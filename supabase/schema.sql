@@ -312,20 +312,20 @@ create policy "kategori_select_all"
 create policy "kategori_insert_admin"
   on public.kategori for insert
   to authenticated
-  with check ( private.is_staff() );
+  with check ( private.is_admin() );
 
 create policy "kategori_update_admin"
   on public.kategori for update
   to authenticated
-  using ( private.is_staff() )
-  with check ( private.is_staff() );
+  using ( private.is_admin() )
+  with check ( private.is_admin() );
 
 create policy "kategori_delete_admin"
   on public.kategori for delete
   to authenticated
-  using ( private.is_staff() );
+  using ( private.is_admin() );
 
--- BUKU (Publik membaca buku 'tersedia', admin/pustakawan membaca & mengelola semua)
+-- BUKU (Publik membaca buku 'tersedia', admin/pustakawan menambah/ubah, hanya admin yang menghapus)
 create policy "buku_select_tersedia"
   on public.buku for select
   to anon, authenticated
@@ -345,7 +345,7 @@ create policy "buku_update_admin"
 create policy "buku_delete_admin"
   on public.buku for delete
   to authenticated
-  using ( private.is_staff() );
+  using ( private.is_admin() );
 
 -- PROGRES BACA (Siswa/Guru kelola miliknya sendiri, admin/pustakawan lihat semua untuk rekap)
 create policy "progres_select_own_or_admin"
@@ -469,8 +469,8 @@ create policy "pengaturan_select_all"
 create policy "pengaturan_admin_all"
   on public.pengaturan_umum for all
   to authenticated
-  using ( private.is_staff() )
-  with check ( private.is_staff() );
+  using ( private.is_admin() )
+  with check ( private.is_admin() );
 
 -- Pastikan role anon & authenticated memiliki izin akses Data API (RLS tetap membatasi baris)
 grant usage on schema public to anon, authenticated;

@@ -444,8 +444,12 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
               <option value="siswa">Siswa</option>
               <option value="guru">Guru</option>
               <option value="kepala_sekolah">Kepala Sekolah</option>
-              <option value="pustakawan">Pustakawan</option>
-              {currentRole === "admin" && <option value="admin">Admin</option>}
+              {currentRole === "admin" && (
+                <>
+                  <option value="pustakawan">Pustakawan</option>
+                  <option value="admin">Admin</option>
+                </>
+              )}
             </select>
             <button
               type="submit"
@@ -512,7 +516,10 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
                   <td className="px-4 py-3">
                     <select
                       value={m.role}
-                      disabled={m.role === "admin" && currentRole !== "admin"}
+                      disabled={
+                        (m.role === "admin" || m.role === "pustakawan") &&
+                        currentRole !== "admin"
+                      }
                       onChange={(e) =>
                         handleRoleChange(m.id, e.target.value as UserRole)
                       }
@@ -521,9 +528,15 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
                       <option value="siswa">Siswa</option>
                       <option value="guru">Guru</option>
                       <option value="kepala_sekolah">Kepala Sekolah</option>
-                      <option value="pustakawan">Pustakawan</option>
-                      {currentRole === "admin" && (
-                        <option value="admin">Admin</option>
+                      {currentRole === "admin" ? (
+                        <>
+                          <option value="pustakawan">Pustakawan</option>
+                          <option value="admin">Admin</option>
+                        </>
+                      ) : (
+                        m.role === "pustakawan" && (
+                          <option value="pustakawan">Pustakawan</option>
+                        )
                       )}
                     </select>
                   </td>
@@ -532,7 +545,10 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
                       <button
                         type="button"
                         onClick={() => openEditModal(m)}
-                        disabled={m.role === "admin" && currentRole !== "admin"}
+                        disabled={
+                          (m.role === "admin" || m.role === "pustakawan") &&
+                          currentRole !== "admin"
+                        }
                         title="Edit anggota"
                         className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800"
                       >
@@ -541,7 +557,10 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
                       <button
                         type="button"
                         onClick={() => handleDeleteMember(m)}
-                        disabled={m.role === "admin" && currentRole !== "admin"}
+                        disabled={
+                          (m.role === "admin" || m.role === "pustakawan") &&
+                          currentRole !== "admin"
+                        }
                         title="Hapus anggota"
                         className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 disabled:opacity-40 dark:hover:bg-rose-950"
                       >
@@ -647,9 +666,11 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
                     <option value="siswa">Siswa</option>
                     <option value="guru">Guru</option>
                     <option value="kepala_sekolah">Kepala Sekolah</option>
-                    <option value="pustakawan">Pustakawan</option>
                     {currentRole === "admin" && (
-                      <option value="admin">Admin</option>
+                      <>
+                        <option value="pustakawan">Pustakawan</option>
+                        <option value="admin">Admin</option>
+                      </>
                     )}
                   </select>
                 </div>
