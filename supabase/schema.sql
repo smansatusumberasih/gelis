@@ -439,8 +439,7 @@ values
   ('Matematika', 'matematika', 'Modul matematika, olimpiade, dan pemecahan masalah logika.', 'Calculator', '#7c3aed', 4),
   ('IPS & Sejarah', 'ips-sejarah', 'Sejarah Indonesia, Geografi, Ekonomi, dan Sosiologi.', 'Globe', '#d97706', 5),
   ('Teknologi & Informatika', 'teknologi-informatika', 'Pemrograman, kecerdasan buatan, dan literasi digital.', 'Cpu', '#2563eb', 6),
-  ('Agama & Budi Pekerti', 'agama-budi-pekerti', 'Pendidikan karakter, akhlak mulia, dan wawasan keagamaan.', 'HeartHandshake', '#dc2626', 7),
-  ('Persiapan SNBT & Olimpiade', 'persiapan-snbt', 'Latihan soal, panduan UTBK-SNBT, dan pembinaan prestasi.', 'GraduationCap', '#4f46e5', 8)
+  ('Agama & Budi Pekerti', 'agama-budi-pekerti', 'Pendidikan karakter, akhlak mulia, dan wawasan keagamaan.', 'HeartHandshake', '#dc2626', 7)
 on conflict (slug) do nothing;
 
 insert into public.pengaturan_umum (kunci, nilai)

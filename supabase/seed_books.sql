@@ -5,14 +5,22 @@
 -- Idempoten: aman dijalankan berulang tanpa duplikasi data.
 -- ============================================================================
 
--- 1. Pastikan kategori pendukung tersedia (aman jika sudah ada)
+-- 1. Hapus kategori yang tidak lagi digunakan & pastikan kategori pendukung tersedia
+delete from public.buku
+where pdf_url in (
+  '/books/teknik-membaca-kritis-dan-mencatat-efektif.pdf',
+  '/books/panduan-riset-mini-dan-menulis-karya-ilmiah.pdf'
+);
+
+delete from public.kategori
+where slug in ('persiapan-snbt', 'referensi-belajar');
+
 insert into public.kategori (nama, slug, deskripsi, ikon, warna, urutan)
 values
-  ('Pengembangan Diri & Motivasi', 'pengembangan-diri', 'Kebiasaan belajar efektif, manajemen waktu, dan kesehatan mental remaja.', 'Flame', '#d97706', 9),
-  ('Referensi & Keterampilan Belajar', 'referensi-belajar', 'Metode membaca kritis, teknik mencatat, dan panduan karya ilmiah.', 'BookOpen', '#0284c7', 10)
+  ('Pengembangan Diri & Motivasi', 'pengembangan-diri', 'Kebiasaan belajar efektif, manajemen waktu, dan kesehatan mental remaja.', 'Flame', '#d97706', 8)
 on conflict (slug) do nothing;
 
--- 2. Insert 12 buku digital siap baca dengan cover (/covers/*.svg) & PDF (/books/*.pdf)
+-- 2. Insert 10 buku digital siap baca dengan cover (/covers/*.svg) & PDF (/books/*.pdf)
 insert into public.buku (
   judul,
   penulis,
@@ -192,36 +200,6 @@ from (
       '/covers/manajemen-waktu-dan-kesehatan-mental-remaja.svg',
       '/books/manajemen-waktu-dan-kesehatan-mental-remaja.pdf',
       44
-    ),
-
-    -- 5. Referensi & Keterampilan Belajar (2 buku)
-    (
-      'Teknik Membaca Kritis dan Mencatat Efektif',
-      'Prof. Bambang Suryadi',
-      'Akademika Belajar',
-      2023,
-      '978-623-8105-01-2',
-      'referensi-belajar',
-      'Semua',
-      5,
-      'Menguasai metode SQ3R, teknik mencatat Cornell, dan pemetaan pikiran (mind mapping) untuk memahami buku pelajaran lebih cepat.',
-      '/covers/teknik-membaca-kritis-dan-mencatat-efektif.svg',
-      '/books/teknik-membaca-kritis-dan-mencatat-efektif.pdf',
-      55
-    ),
-    (
-      'Panduan Riset Mini dan Menulis Karya Ilmiah',
-      'Dr. Eko Prasetyo',
-      'Akademika Belajar',
-      2024,
-      '978-623-8105-02-9',
-      'referensi-belajar',
-      'Kelas XII',
-      5,
-      'Langkah praktis merumuskan masalah penelitian, mencari referensi kredibel, menyusun kutipan bebas plagiarisme, dan menulis makalah ilmiah SMA.',
-      '/covers/panduan-riset-mini-dan-menulis-karya-ilmiah.svg',
-      '/books/panduan-riset-mini-dan-menulis-karya-ilmiah.pdf',
-      41
     )
 ) as v(judul, penulis, penerbit, tahun_terbit, isbn, kategori_slug, kelas_target, jumlah_halaman, sinopsis, cover_url, pdf_url, total_dibaca)
 join public.kategori k on k.slug = v.kategori_slug
