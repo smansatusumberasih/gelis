@@ -63,14 +63,15 @@ async function KatalogContent() {
           <div className="space-y-2.5">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-teal-50 backdrop-blur">
               <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-              Gerakan Literasi Sekolah — SMA NEGERI 1 SUMBERASIH
+              SMA NEGERI 1 SUMBERASIH
             </span>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              Perpustakaan Digital GELIS
+              Perpustakaan Digital Sekolah
             </h1>
             <p className="max-w-xl text-sm leading-relaxed text-teal-50/90">
-              Akses koleksi e-book pelajaran dan sastra 24/7 dalam genggaman.
-              Catat progres membaca dan bagikan resensi literasimu kapan saja.
+              Solusi perpustakaan digital sekolah yang menghadirkan akses cepat
+              dan fleksibel ke berbagai koleksi literatur bagi seluruh warga
+              sekolah, tanpa terbatas ruang dan waktu.
             </p>
             <div className="flex flex-wrap gap-2.5 pt-1">
               <Link
