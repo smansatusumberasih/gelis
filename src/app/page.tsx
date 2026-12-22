@@ -5,7 +5,6 @@ import {
   BookOpen,
   Layers,
   NotebookPen,
-  Sparkles,
 } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
@@ -60,18 +59,11 @@ async function KatalogContent() {
       {/* Hero Modern dengan Statistik Ringkas */}
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-teal-800 via-teal-700 to-emerald-800 px-6 py-7 text-white shadow-sm sm:px-8">
         <div className="relative z-10 grid gap-6 lg:grid-cols-[1.4fr_1fr] lg:items-center">
-          <div className="space-y-2.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-teal-50 backdrop-blur">
-              <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-              SMA NEGERI 1 SUMBERASIH
-            </span>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              Perpustakaan Digital Sekolah
-            </h1>
-            <p className="max-w-xl text-sm leading-relaxed text-teal-50/90">
-              Solusi perpustakaan digital sekolah yang menghadirkan akses cepat
-              dan fleksibel ke berbagai koleksi literatur bagi seluruh warga
-              sekolah, tanpa terbatas ruang dan waktu.
+          <div className="space-y-3">
+            <p className="max-w-xl text-base leading-relaxed font-medium text-teal-50/95 sm:text-lg">
+              Platform perpustakaan digital untuk mendukung Gerakan Literasi
+              Sekolah dengan memudahkan akses koleksi bacaan, pemantauan
+              progres, dan berbagi resensi bagi seluruh warga sekolah.
             </p>
             <div className="flex flex-wrap gap-2.5 pt-1">
               <Link
