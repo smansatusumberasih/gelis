@@ -26,7 +26,7 @@ export default function TentangGlsPage() {
       desc: "Cari buku di Katalog berdasarkan kategori atau jenjang kelas. Posisi halaman terakhir tersimpan otomatis.",
     },
     {
-      step: "3. Kelola Rak Bukuku",
+      step: "3. Kelola Rak Buku",
       desc: "Kelompokkan bacaan pada status Ingin Dibaca, Sedang Dibaca, dan Selesai Dibaca.",
     },
     {

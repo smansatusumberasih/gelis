@@ -168,7 +168,7 @@ export default function RakBukukuPage() {
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900 dark:text-slate-100">
           <BookMarked className="h-6 w-6 text-teal-700 dark:text-teal-400" />
-          Rak Bukuku & Dasbor Literasi
+          Rak Buku & Dasbor Literasi
         </h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           Kelola daftar ingin dibaca, pantau progres membaca, dan lihat target
@@ -188,7 +188,7 @@ export default function RakBukukuPage() {
       ) : !data?.signedIn ? (
         <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center dark:border-slate-700 dark:bg-slate-900">
           <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
-            Masuk dengan akun anggota untuk mengakses Rak Bukuku dan Dasbor
+            Masuk dengan akun anggota untuk mengakses Rak Buku dan Dasbor
             Literasi.
           </p>
           <Link
@@ -268,7 +268,7 @@ export default function RakBukukuPage() {
             </div>
           </section>
 
-          {/* Tab Rak Bukuku */}
+          {/* Tab Rak Buku */}
           <div className="inline-flex flex-wrap rounded-xl bg-slate-200/70 p-1 text-xs font-semibold dark:bg-slate-800">
             <button
               type="button"

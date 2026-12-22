@@ -108,7 +108,7 @@ export function Navbar() {
   const navLinks = profile
     ? [
         { href: "/", label: "Katalog", icon: BookOpen },
-        { href: "/rak", label: "Rak Bukuku", icon: BookMarked },
+        { href: "/rak", label: "Rak Buku", icon: BookMarked },
         { href: "/jurnal", label: "Jurnal", icon: NotebookPen },
         { href: "/peringkat", label: "Peringkat", icon: Trophy },
         { href: "/tentang-gls", label: "Tentang Gelis", icon: Compass },

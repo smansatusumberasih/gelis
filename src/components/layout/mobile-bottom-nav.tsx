@@ -6,7 +6,7 @@ import { BookMarked, BookOpen, NotebookPen, Trophy } from "lucide-react";
 
 const MOBILE_NAV = [
   { href: "/", label: "Katalog", icon: BookOpen },
-  { href: "/rak", label: "Rak Bukuku", icon: BookMarked },
+  { href: "/rak", label: "Rak Buku", icon: BookMarked },
   { href: "/jurnal", label: "Jurnal", icon: NotebookPen },
   { href: "/peringkat", label: "Peringkat", icon: Trophy },
 ];
