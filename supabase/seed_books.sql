@@ -17,7 +17,7 @@ where slug in ('persiapan-snbt', 'referensi-belajar');
 
 insert into public.kategori (nama, slug, deskripsi, ikon, warna, urutan)
 values
-  ('Pengembangan Diri & Motivasi', 'pengembangan-diri', 'Kebiasaan belajar efektif, manajemen waktu, dan kesehatan mental remaja.', 'Flame', '#d97706', 8)
+  ('Pengembangan Diri & Motivasi', 'pengembangan-diri', 'Kebiasaan belajar efektif, manajemen waktu, dan kesehatan mental remaja.', 'Flame', '#d97706', 11)
 on conflict (slug) do nothing;
 
 -- 2. Insert 10 buku digital siap baca dengan cover (/covers/*.svg) & PDF (/books/*.pdf)

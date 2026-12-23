@@ -3,6 +3,7 @@ import {
   createAdminSupabaseClient,
   createServerSupabaseClient,
 } from "@/lib/supabase/server";
+import { normalizeUserRole } from "@/lib/utils/role";
 import type { UserRole } from "@/types/database";
 
 const VALID_ROLES: UserRole[] = [
@@ -26,14 +27,15 @@ async function verifyStaff() {
     .eq("id", user.id)
     .maybeSingle();
 
+  const normalizedRole = normalizeUserRole(profile?.role);
   if (
     !profile ||
-    (profile.role !== "admin" && profile.role !== "pustakawan")
+    (normalizedRole !== "admin" && normalizedRole !== "pustakawan")
   ) {
     return null;
   }
 
-  return { userId: user.id, role: profile.role as UserRole };
+  return { userId: user.id, role: normalizedRole };
 }
 
 export async function GET(request: NextRequest) {

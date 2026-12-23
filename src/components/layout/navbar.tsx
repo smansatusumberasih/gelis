@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { clearGelisLocalCache } from "@/lib/cache/local-master";
+import { normalizeUserRole } from "@/lib/utils/role";
 import { useTheme } from "@/components/providers/theme-provider";
 import type { Profile } from "@/types/database";
 
@@ -56,7 +57,12 @@ export function Navbar() {
           .maybeSingle();
 
         if (active) {
-          setProfile((data as Profile) ?? null);
+          if (data) {
+            const normalized = normalizeUserRole(data.role) ?? data.role;
+            setProfile({ ...(data as Profile), role: normalized });
+          } else {
+            setProfile(null);
+          }
           setAuthChecked(true);
         }
       } catch {

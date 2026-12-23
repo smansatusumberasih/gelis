@@ -137,6 +137,20 @@ export async function fetchBukuDetail(
   return (data as unknown as BukuDetail) ?? null;
 }
 
+const PREFERRED_KATEGORI_ORDER = [
+  "agama-budi-pekerti",
+  "pancasila-kewarganegaraan",
+  "bahasa-literasi",
+  "matematika",
+  "ipa-sains",
+  "ips-sejarah",
+  "seni-budaya",
+  "pjok-kesehatan",
+  "teknologi-informatika",
+  "fiksi-sastra",
+  "pengembangan-diri",
+] as const;
+
 export async function fetchAllKategori(
   supabase: SupabaseClient
 ): Promise<Kategori[]> {
@@ -146,7 +160,19 @@ export async function fetchAllKategori(
     .order("urutan", { ascending: true });
 
   if (error) throw error;
-  return (data as Kategori[]) ?? [];
+  const list = (data as Kategori[]) ?? [];
+  return [...list].sort((a, b) => {
+    const idxA = PREFERRED_KATEGORI_ORDER.indexOf(
+      a.slug as (typeof PREFERRED_KATEGORI_ORDER)[number]
+    );
+    const idxB = PREFERRED_KATEGORI_ORDER.indexOf(
+      b.slug as (typeof PREFERRED_KATEGORI_ORDER)[number]
+    );
+    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+    if (idxA !== -1) return -1;
+    if (idxB !== -1) return 1;
+    return (a.urutan ?? 0) - (b.urutan ?? 0);
+  });
 }
 
 const BUKU_FISIK_BASE_COLUMNS =

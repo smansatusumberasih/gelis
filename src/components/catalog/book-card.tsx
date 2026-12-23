@@ -1,34 +1,57 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 import { BookOpen, Eye, FileText } from "lucide-react";
 import type { BukuKatalogItem } from "@/types/database";
 
-export function BookCard({ buku }: { buku: BukuKatalogItem }) {
+export function BookCard({
+  buku,
+  priority = false,
+}: {
+  buku: BukuKatalogItem;
+  priority?: boolean;
+}) {
+  const [imgError, setImgError] = useState(false);
+  const showCover = Boolean(buku.cover_url) && !imgError;
+
   return (
     <Link
       href={`/buku/${buku.id}`}
       prefetch={false}
       className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-all hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-teal-700"
     >
-      <div className="relative aspect-[3/4] w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
-        {buku.cover_url ? (
-          <Image
-            src={buku.cover_url}
-            alt={`Sampul ${buku.judul}`}
-            fill
-            unoptimized
-            loading="lazy"
-            decoding="async"
-            className="object-cover transition-transform duration-300 group-hover:scale-105"
-          />
-        ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-teal-700 to-emerald-900 p-4 text-center text-white">
-            <BookOpen className="mb-2 h-10 w-10 opacity-85" />
-            <span className="line-clamp-3 text-xs font-semibold opacity-95">
-              {buku.judul}
-            </span>
+      <div className="book-stage relative aspect-[3/4] w-full overflow-hidden bg-gradient-to-b from-slate-100 to-slate-200/70 p-3 sm:p-3.5 dark:from-slate-800/90 dark:to-slate-900">
+        <div className="book-3d h-full w-full">
+          {/* Inner stacked pages revealed when the cover opens */}
+          <div aria-hidden="true" className="book-pages" />
+
+          {/* Front cover that swings open on hover/touch */}
+          <div className="book-cover h-full w-full overflow-hidden bg-slate-200 dark:bg-slate-800">
+            {showCover && buku.cover_url ? (
+              <Image
+                src={buku.cover_url}
+                alt={`Sampul ${buku.judul}`}
+                fill
+                unoptimized
+                priority={priority}
+                loading={priority ? "eager" : "lazy"}
+                fetchPriority={priority ? "high" : "auto"}
+                decoding="async"
+                onError={() => setImgError(true)}
+                className="object-cover"
+              />
+            ) : (
+              <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-teal-700 to-emerald-900 p-4 text-center text-white">
+                <BookOpen className="mb-2 h-10 w-10 opacity-85" />
+                <span className="line-clamp-3 text-xs font-semibold opacity-95">
+                  {buku.judul}
+                </span>
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
       <div className="flex flex-1 flex-col p-3.5">

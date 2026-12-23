@@ -149,7 +149,7 @@ export function PhysicalCatalogSection() {
               return (
                 <article
                   key={book.id}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition-colors hover:border-teal-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-teal-700"
+                  className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition-colors hover:border-teal-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-teal-700"
                 >
                   <div>
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -173,21 +173,26 @@ export function PhysicalCatalogSection() {
                     </div>
 
                     <div className="flex gap-3">
-                      <div className="relative h-24 w-16 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
-                        {book.cover_url ? (
-                          <Image
-                            src={book.cover_url}
-                            alt={`Sampul ${book.judul}`}
-                            fill
-                            unoptimized
-                            loading="lazy"
-                            className="object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-teal-700 to-emerald-900 text-white/85">
-                            <BookCopy className="h-6 w-6" />
+                      <div className="book-stage relative h-24 w-16 shrink-0 p-0.5">
+                        <div className="book-3d h-full w-full">
+                          <div aria-hidden="true" className="book-pages" />
+                          <div className="book-cover h-full w-full overflow-hidden border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
+                            {book.cover_url ? (
+                              <Image
+                                src={book.cover_url}
+                                alt={`Sampul ${book.judul}`}
+                                fill
+                                unoptimized
+                                loading="lazy"
+                                className="object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-teal-700 to-emerald-900 text-white/85">
+                                <BookCopy className="h-6 w-6" />
+                              </div>
+                            )}
                           </div>
-                        )}
+                        </div>
                       </div>
                       <div className="min-w-0 flex-1">
                         <h3 className="line-clamp-2 text-sm font-bold text-slate-900 dark:text-slate-100">

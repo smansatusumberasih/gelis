@@ -16,7 +16,10 @@ import {
   Star,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { formatTanggalIndonesia } from "@/lib/utils/pdf-url";
+import {
+  formatTanggalIndonesia,
+  normalizePdfViewerUrl,
+} from "@/lib/utils/pdf-url";
 import { useToast } from "@/components/providers/toast-provider";
 import type { BukuDetail, JurnalLiterasi } from "@/types/database";
 
@@ -49,7 +52,58 @@ export function BookDetailClient({
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [initialPage, setInitialPage] = useState(1);
   const [showReader, setShowReader] = useState(false);
+  const [coverError, setCoverError] = useState(false);
   const [jurnals, setJurnals] = useState<JurnalLiterasi[]>(initialJurnals);
+
+  // Hangatkan koneksi DNS/TLS ke host PDF eksternal begitu halaman detail dibuka
+  useEffect(() => {
+    const origins = new Set<string>();
+    for (const raw of [buku.pdf_url, buku.cover_url]) {
+      if (!raw) continue;
+      try {
+        const parsed = new URL(raw);
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+          origins.add(parsed.origin);
+        }
+      } catch {
+        // Abaikan URL relatif
+      }
+    }
+
+    const injected: HTMLLinkElement[] = [];
+    origins.forEach((origin) => {
+      if (origin === window.location.origin) return;
+      const preconnect = document.createElement("link");
+      preconnect.rel = "preconnect";
+      preconnect.href = origin;
+      preconnect.crossOrigin = "anonymous";
+      document.head.appendChild(preconnect);
+      injected.push(preconnect);
+
+      const dns = document.createElement("link");
+      dns.rel = "dns-prefetch";
+      dns.href = origin;
+      document.head.appendChild(dns);
+      injected.push(dns);
+    });
+
+    return () => {
+      injected.forEach((el) => el.remove());
+    };
+  }, [buku.cover_url, buku.pdf_url]);
+
+  function preloadPdfReader() {
+    void import("./pdf-reader");
+    const { embedUrl, isGoogleDrive } = normalizePdfViewerUrl(buku.pdf_url);
+    if (!embedUrl || isGoogleDrive) return;
+    if (document.querySelector(`link[rel="prefetch"][href="${embedUrl}"]`)) {
+      return;
+    }
+    const link = document.createElement("link");
+    link.rel = "prefetch";
+    link.href = embedUrl;
+    document.head.appendChild(link);
+  }
 
   // State form jurnal literasi
   const [judulResensi, setJudulResensi] = useState("");
@@ -179,15 +233,19 @@ export function BookDetailClient({
 
       {/* Kartu Detail Buku */}
       <section className="grid gap-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:grid-cols-[220px_1fr] sm:p-7 dark:border-slate-800 dark:bg-slate-900">
-        <div className="relative mx-auto aspect-[3/4] w-48 overflow-hidden rounded-2xl bg-slate-100 shadow-sm sm:w-full dark:bg-slate-800">
-          {buku.cover_url ? (
+        <div className="relative mx-auto aspect-[3/4] w-40 overflow-hidden rounded-2xl bg-slate-100 shadow-sm sm:w-full dark:bg-slate-800">
+          {buku.cover_url && !coverError ? (
             <Image
               src={buku.cover_url}
               alt={`Sampul ${buku.judul}`}
               fill
+              sizes="(max-width: 640px) 160px, 220px"
               unoptimized
-              loading="lazy"
+              priority
+              loading="eager"
+              fetchPriority="high"
               decoding="async"
+              onError={() => setCoverError(true)}
               className="object-cover"
             />
           ) : (
@@ -241,9 +299,11 @@ export function BookDetailClient({
             {buku.sinopsis || "Belum ada sinopsis untuk koleksi buku ini."}
           </p>
 
-          <div className="mt-6 flex flex-wrap gap-3">
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <button
               type="button"
+              onMouseEnter={preloadPdfReader}
+              onFocus={preloadPdfReader}
               onClick={() => {
                 if (!userId) {
                   showToast("Silakan masuk akun anggota untuk membaca e-book.", "info");
@@ -252,7 +312,7 @@ export function BookDetailClient({
                 }
                 setShowReader((prev) => !prev);
               }}
-              className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-teal-800"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-teal-800 sm:w-auto"
             >
               <BookOpen className="h-4 w-4" />
               {showReader
@@ -265,7 +325,7 @@ export function BookDetailClient({
             <button
               type="button"
               onClick={toggleBookmark}
-              className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors ${
+              className={`inline-flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors sm:w-auto ${
                 isBookmarked
                   ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
                   : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"

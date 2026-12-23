@@ -49,6 +49,20 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       lang="id"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        <link
+          rel="preconnect"
+          href="https://static-sc.cloudapp.web.id"
+          crossOrigin="anonymous"
+        />
+        <link rel="dns-prefetch" href="https://static-sc.cloudapp.web.id" />
+        <link
+          rel="preconnect"
+          href="https://drive.google.com"
+          crossOrigin="anonymous"
+        />
+        <link rel="dns-prefetch" href="https://drive.google.com" />
+      </head>
       <body className="flex min-h-full flex-col bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
         <ThemeProvider>
           <SwrProvider>

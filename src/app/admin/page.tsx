@@ -28,6 +28,7 @@ import {
 } from "@/lib/queries/catalog";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { formatTanggalIndonesia } from "@/lib/utils/pdf-url";
+import { normalizeUserRole } from "@/lib/utils/role";
 import { extractStoragePath } from "@/lib/utils/storage";
 import { useToast } from "@/components/providers/toast-provider";
 import { BookFormModal } from "@/components/admin/book-form-modal";
@@ -113,37 +114,84 @@ export default function AdminPage() {
   const [savingBulkOrder, setSavingBulkOrder] = useState(false);
 
   useEffect(() => {
+    let active = true;
     const supabase = createClient();
 
     async function checkAdmin() {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) {
-        setAuthorized(false);
-        return;
-      }
+      try {
+        let userId: string | null = null;
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
 
-      const [profileRes, katRes] = await Promise.all([
-        supabase
-          .from("profiles")
-          .select("role")
-          .eq("id", user.id)
-          .maybeSingle(),
-        fetchAllKategori(supabase),
-      ]);
+        if (user?.id) {
+          userId = user.id;
+        } else {
+          const {
+            data: { session },
+          } = await supabase.auth.getSession();
+          userId = session?.user?.id ?? null;
+        }
 
-      setKategoriList(katRes);
-      const role = profileRes.data?.role as UserRole | undefined;
-      if (role === "admin" || role === "pustakawan") {
-        setCurrentRole(role);
-        setAuthorized(true);
-      } else {
-        setAuthorized(false);
+        if (!active) return;
+
+        if (!userId) {
+          setAuthorized(false);
+          return;
+        }
+
+        const [profileResult, katResult] = await Promise.allSettled([
+          supabase
+            .from("profiles")
+            .select("role")
+            .eq("id", userId)
+            .maybeSingle(),
+          fetchAllKategori(supabase),
+        ]);
+
+        if (!active) return;
+
+        if (katResult.status === "fulfilled") {
+          setKategoriList(katResult.value);
+        }
+
+        const rawRole =
+          profileResult.status === "fulfilled"
+            ? profileResult.value.data?.role
+            : null;
+        const role = normalizeUserRole(rawRole);
+
+        if (role === "admin" || role === "pustakawan") {
+          setCurrentRole(role);
+          setAuthorized(true);
+        } else if (
+          profileResult.status === "fulfilled" &&
+          !profileResult.value.error
+        ) {
+          setAuthorized(false);
+        }
+      } catch {
+        if (active) setAuthorized(false);
       }
     }
 
     checkAdmin();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+      if (!session?.user) {
+        setAuthorized(false);
+      } else {
+        checkAdmin();
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   const {
