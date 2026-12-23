@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import useSWR from "swr";
 import {
   Award,
+  BookCopy,
   BookMarked,
   Bookmark,
   BookOpen,
@@ -20,9 +21,14 @@ import { createClient } from "@/lib/supabase/client";
 import { getMasterCache, setMasterCache } from "@/lib/cache/local-master";
 import { formatTanggalIndonesia } from "@/lib/utils/pdf-url";
 import { useToast } from "@/components/providers/toast-provider";
-import type { BookmarkItem, InfoSekolah, ProgresBaca } from "@/types/database";
+import type {
+  BookmarkItem,
+  InfoSekolah,
+  ProgresBaca,
+  SirkulasiFisik,
+} from "@/types/database";
 
-type ShelfTab = "sedang" | "ingin" | "selesai";
+type ShelfTab = "sedang" | "ingin" | "selesai" | "fisik";
 const DEFAULT_TARGET_SEMESTER = 4;
 
 export default function RakBukukuPage() {
@@ -71,11 +77,12 @@ export default function RakBukukuPage() {
           signedIn: false,
           progresList: [] as ProgresBaca[],
           bookmarks: [] as BookmarkItem[],
+          physicalLoans: [] as SirkulasiFisik[],
           approvedJurnals: 0,
         };
       }
 
-      const [progRes, bmRes, jurnalRes] = await Promise.all([
+      const [progRes, bmRes, jurnalRes, fisikRes] = await Promise.all([
         supabase
           .from("progres_baca")
           .select(
@@ -97,12 +104,21 @@ export default function RakBukukuPage() {
           .select("id", { count: "exact", head: true })
           .eq("user_id", user.id)
           .eq("status_verifikasi", "disetujui"),
+        supabase
+          .from("sirkulasi_fisik")
+          .select(
+            "id, buku_id, judul_buku, peminjam_id, nama_peminjam, kelas_peminjam, tanggal_pinjam, tanggal_jatuh_tempo, tanggal_kembali, perpanjangan_ke, status, catatan, created_at"
+          )
+          .eq("peminjam_id", user.id)
+          .order("created_at", { ascending: false })
+          .limit(50),
       ]);
 
       return {
         signedIn: true,
         progresList: (progRes.data as unknown as ProgresBaca[]) ?? [],
         bookmarks: (bmRes.data as unknown as BookmarkItem[]) ?? [],
+        physicalLoans: (fisikRes.data as unknown as SirkulasiFisik[]) ?? [],
         approvedJurnals: jurnalRes.count ?? 0,
       };
     },
@@ -127,6 +143,7 @@ export default function RakBukukuPage() {
     (p) => p.status === "selesai"
   );
   const inginDibaca = data?.bookmarks ?? [];
+  const pinjamanFisik = data?.physicalLoans ?? [];
 
   const completed = selesaiDibaca.length;
   const totalRead = (data?.progresList ?? []).length;
@@ -303,9 +320,80 @@ export default function RakBukukuPage() {
             >
               Selesai Dibaca ({selesaiDibaca.length})
             </button>
+            <button
+              type="button"
+              onClick={() => setTab("fisik")}
+              className={`rounded-lg px-3.5 py-2 ${
+                tab === "fisik"
+                  ? "bg-white text-teal-800 shadow-xs dark:bg-slate-900 dark:text-teal-400"
+                  : "text-slate-600 dark:text-slate-300"
+              }`}
+            >
+              Pinjaman Fisik ({pinjamanFisik.length})
+            </button>
           </div>
 
-          {tab === "ingin" ? (
+          {tab === "fisik" ? (
+            pinjamanFisik.length === 0 ? (
+              <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center dark:border-slate-700 dark:bg-slate-900">
+                <BookCopy className="mx-auto mb-2 h-8 w-8 text-slate-300" />
+                <p className="text-sm text-slate-600 dark:text-slate-300">
+                  Belum ada catatan peminjaman buku fisik.
+                </p>
+                <Link
+                  href="/"
+                  prefetch={false}
+                  className="mt-3 inline-block text-xs font-semibold text-teal-700 hover:underline dark:text-teal-400"
+                >
+                  Cek Stok Buku Fisik di Katalog
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {pinjamanFisik.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+                  >
+                    <div className="min-w-0">
+                      <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                        {item.judul_buku}
+                      </h2>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        Pinjam: {formatTanggalIndonesia(item.tanggal_pinjam)} •
+                        Jatuh tempo:{" "}
+                        {formatTanggalIndonesia(item.tanggal_jatuh_tempo)}
+                        {item.perpanjangan_ke > 0
+                          ? ` (Perpanjang ${item.perpanjangan_ke}x)`
+                          : ""}
+                      </p>
+                      {item.tanggal_kembali && (
+                        <p className="mt-0.5 text-[11px] text-emerald-700 dark:text-emerald-400">
+                          Dikembalikan{" "}
+                          {formatTanggalIndonesia(item.tanggal_kembali)}
+                        </p>
+                      )}
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        item.status === "kembali"
+                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                          : item.status === "terlambat"
+                            ? "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
+                            : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                      }`}
+                    >
+                      {item.status === "kembali"
+                        ? "Sudah Kembali"
+                        : item.status === "terlambat"
+                          ? "Terlambat"
+                          : "Sedang Dipinjam"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )
+          ) : tab === "ingin" ? (
             inginDibaca.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center dark:border-slate-700 dark:bg-slate-900">
                 <Bookmark className="mx-auto mb-2 h-8 w-8 text-slate-300" />

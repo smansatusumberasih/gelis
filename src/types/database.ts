@@ -39,6 +39,7 @@ export interface BukuKatalogItem {
   cover_url: string | null;
   total_dibaca: number;
   status: BookStatus;
+  urutan?: number;
   created_at: string;
   kategori?: {
     id: string;
@@ -133,9 +134,25 @@ export interface LeaderboardKelas {
 
 export type SirkulasiStatus = "dipinjam" | "kembali" | "terlambat";
 
+export interface BukuFisik {
+  id: string;
+  kode_inventaris: string | null;
+  judul: string;
+  penulis: string | null;
+  penerbit: string | null;
+  tahun_terbit: number | null;
+  isbn: string | null;
+  kategori: string | null;
+  rak: string | null;
+  stok: number;
+  dipinjam?: number;
+  created_at: string;
+}
+
 export interface SirkulasiFisik {
   id: string;
   buku_id: string | null;
+  buku_fisik_id?: string | null;
   judul_buku: string;
   peminjam_id: string | null;
   nama_peminjam: string;

@@ -4,13 +4,13 @@
 -- Aman dijalankan berulang (IF NOT EXISTS) dan tidak menghapus data.
 -- ============================================================================
 
--- 1. Composite index untuk katalog utama: filter status = 'tersedia' + urut created_at DESC
-create index if not exists idx_buku_status_created_at
-  on public.buku using btree (status, created_at desc);
+-- 1. Composite index untuk katalog utama: filter status = 'tersedia' + urut urutan ASC, created_at DESC
+create index if not exists idx_buku_status_urutan_created_at
+  on public.buku using btree (status, urutan asc, created_at desc);
 
--- 2. Composite index untuk filter kategori pada katalog: status + kategori_id + created_at DESC
-create index if not exists idx_buku_status_kategori_created_at
-  on public.buku using btree (status, kategori_id, created_at desc);
+-- 2. Composite index untuk filter kategori pada katalog: status + kategori_id + urutan ASC, created_at DESC
+create index if not exists idx_buku_status_kategori_urutan_created_at
+  on public.buku using btree (status, kategori_id, urutan asc, created_at desc);
 
 -- 3. Composite index untuk riwayat baca siswa: user_id + terakhir_dibaca_at DESC
 create index if not exists idx_progres_user_terakhir

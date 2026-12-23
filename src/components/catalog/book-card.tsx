@@ -29,18 +29,19 @@ export function BookCard({ buku }: { buku: BukuKatalogItem }) {
             </span>
           </div>
         )}
-
-        {buku.kategori && (
-          <span
-            className="absolute top-2.5 left-2.5 rounded-full px-2.5 py-0.5 text-[10px] font-semibold text-white shadow-xs"
-            style={{ backgroundColor: buku.kategori.warna || "#0f766e" }}
-          >
-            {buku.kategori.nama}
-          </span>
-        )}
       </div>
 
       <div className="flex flex-1 flex-col p-3.5">
+        {buku.kategori && (
+          <div className="mb-1.5">
+            <span
+              className="inline-block max-w-full truncate rounded-full px-2.5 py-0.5 text-[10px] font-semibold text-white"
+              style={{ backgroundColor: buku.kategori.warna || "#0f766e" }}
+            >
+              {buku.kategori.nama}
+            </span>
+          </div>
+        )}
         <h3 className="line-clamp-2 text-sm font-bold text-slate-900 group-hover:text-teal-700 dark:text-slate-100 dark:group-hover:text-teal-400">
           {buku.judul}
         </h3>

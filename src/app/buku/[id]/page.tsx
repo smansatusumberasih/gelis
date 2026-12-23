@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { BUKU_DETAIL_COLUMNS } from "@/lib/queries/catalog";
+import { fetchBukuDetail } from "@/lib/queries/catalog";
 import { BookDetailClient } from "@/components/reader/book-detail-client";
-import type { BukuDetail, JurnalLiterasi } from "@/types/database";
+import type { JurnalLiterasi } from "@/types/database";
 
 export const dynamic = "force-dynamic";
 
@@ -14,12 +14,8 @@ export default async function BookDetailPage({
   const { id } = await params;
   const supabase = await createServerSupabaseClient();
 
-  const [bukuRes, jurnalRes] = await Promise.all([
-    supabase
-      .from("buku")
-      .select(BUKU_DETAIL_COLUMNS)
-      .eq("id", id)
-      .maybeSingle(),
+  const [buku, jurnalRes] = await Promise.all([
+    fetchBukuDetail(supabase, id).catch(() => null),
     supabase
       .from("jurnal_literasi")
       .select(
@@ -31,13 +27,13 @@ export default async function BookDetailPage({
       .limit(20),
   ]);
 
-  if (!bukuRes.data) {
+  if (!buku) {
     notFound();
   }
 
   return (
     <BookDetailClient
-      buku={bukuRes.data as unknown as BukuDetail}
+      buku={buku}
       initialJurnals={(jurnalRes.data as unknown as JurnalLiterasi[]) ?? []}
     />
   );

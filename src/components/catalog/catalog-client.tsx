@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import useSWR from "swr";
-import { BookOpen, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { BookCopy, BookOpen, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
   CATALOG_PAGE_SIZE,
@@ -14,6 +14,7 @@ import { useDebounce } from "@/lib/hooks/use-debounce";
 import type { BukuKatalogItem, Kategori } from "@/types/database";
 import { BookCard } from "./book-card";
 import { CatalogSkeleton } from "./catalog-skeleton";
+import { PhysicalCatalogSection } from "./physical-catalog-section";
 
 interface CatalogClientProps {
   initialItems: BukuKatalogItem[];
@@ -26,6 +27,7 @@ export function CatalogClient({
   initialTotal,
   initialKategori,
 }: CatalogClientProps) {
+  const [catalogMode, setCatalogMode] = useState<"digital" | "fisik">("digital");
   const [searchInput, setSearchInput] = useState("");
   const debouncedSearch = useDebounce(searchInput, 350);
   const [selectedKategori, setSelectedKategori] = useState("semua");
@@ -101,7 +103,40 @@ export function CatalogClient({
 
   return (
     <section className="space-y-6">
-      {/* Bar Pencarian & Filter */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-xl bg-slate-200/70 p-1 text-xs font-semibold dark:bg-slate-800">
+          <button
+            type="button"
+            onClick={() => setCatalogMode("digital")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 transition-colors ${
+              catalogMode === "digital"
+                ? "bg-white text-teal-800 shadow-xs dark:bg-slate-900 dark:text-teal-400"
+                : "text-slate-600 dark:text-slate-300"
+            }`}
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            Buku Digital (E-Book)
+          </button>
+          <button
+            type="button"
+            onClick={() => setCatalogMode("fisik")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 transition-colors ${
+              catalogMode === "fisik"
+                ? "bg-white text-teal-800 shadow-xs dark:bg-slate-900 dark:text-teal-400"
+                : "text-slate-600 dark:text-slate-300"
+            }`}
+          >
+            <BookCopy className="h-3.5 w-3.5" />
+            Buku Fisik (Stok Perpustakaan)
+          </button>
+        </div>
+      </div>
+
+      {catalogMode === "fisik" ? (
+        <PhysicalCatalogSection />
+      ) : (
+        <>
+          {/* Bar Pencarian & Filter */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-col gap-3 sm:flex-row">
           <div className="relative flex-1">
@@ -242,6 +277,8 @@ export function CatalogClient({
               </button>
             </div>
           )}
+        </>
+      )}
         </>
       )}
     </section>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Loader2, Upload, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { isMissingUrutanColumnError } from "@/lib/queries/catalog";
 import { compressCoverToWebP } from "@/lib/utils/image-compress";
 import type { BukuDetail, Kategori, PdfSource } from "@/types/database";
 
@@ -46,6 +47,9 @@ export function BookFormModal({
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [status, setStatus] = useState<"tersedia" | "arsip">(
     editingBook?.status ?? "tersedia"
+  );
+  const [urutan, setUrutan] = useState(
+    editingBook?.urutan !== undefined ? String(editingBook.urutan) : "0"
   );
 
   const [saving, setSaving] = useState(false);
@@ -112,7 +116,11 @@ export function BookFormModal({
         throw new Error("URL PDF atau file PDF wajib diisi.");
       }
 
-      const payload = {
+      const parsedUrutan = Number.isFinite(Number(urutan))
+        ? Math.trunc(Number(urutan))
+        : 0;
+
+      const basePayload = {
         judul: judul.trim(),
         penulis: penulis.trim(),
         penerbit: penerbit.trim() || null,
@@ -128,14 +136,38 @@ export function BookFormModal({
         status,
       };
 
+      const payload = {
+        ...basePayload,
+        urutan: parsedUrutan,
+      };
+
       if (editingBook) {
-        const { error } = await supabase
+        let { error } = await supabase
           .from("buku")
           .update(payload)
           .eq("id", editingBook.id);
+        if (error && isMissingUrutanColumnError(error)) {
+          if (parsedUrutan !== 0) {
+            throw new Error(
+              "Kolom urutan belum ada di database. Jalankan supabase/upgrade_buku_urutan.sql di Supabase SQL Editor terlebih dahulu."
+            );
+          }
+          ({ error } = await supabase
+            .from("buku")
+            .update(basePayload)
+            .eq("id", editingBook.id));
+        }
         if (error) throw error;
       } else {
-        const { error } = await supabase.from("buku").insert(payload);
+        let { error } = await supabase.from("buku").insert(payload);
+        if (error && isMissingUrutanColumnError(error)) {
+          if (parsedUrutan !== 0) {
+            throw new Error(
+              "Kolom urutan belum ada di database. Jalankan supabase/upgrade_buku_urutan.sql di Supabase SQL Editor terlebih dahulu."
+            );
+          }
+          ({ error } = await supabase.from("buku").insert(basePayload));
+        }
         if (error) throw error;
       }
 
@@ -246,31 +278,44 @@ export function BookFormModal({
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-4">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Penerbit
               </label>
               <input
                 type="text"
                 value={penerbit}
                 onChange={(e) => setPenerbit(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Tahun Terbit
               </label>
               <input
                 type="number"
                 value={tahunTerbit}
                 onChange={(e) => setTahunTerbit(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-slate-700">
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Urutan Tampil
+              </label>
+              <input
+                type="number"
+                value={urutan}
+                onChange={(e) => setUrutan(e.target.value)}
+                placeholder="0"
+                title="Angka lebih kecil tampil lebih awal di katalog"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Status
               </label>
               <select
@@ -278,7 +323,7 @@ export function BookFormModal({
                 onChange={(e) =>
                   setStatus(e.target.value as "tersedia" | "arsip")
                 }
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-teal-600 focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               >
                 <option value="tersedia">Tersedia</option>
                 <option value="arsip">Arsip</option>

@@ -5,9 +5,14 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import useSWR from "swr";
 import {
+  ArrowDown,
+  ArrowUp,
+  Check,
   CheckCircle2,
   Edit3,
+  Loader2,
   Plus,
+  Save,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -15,10 +20,11 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
-  BUKU_DETAIL_COLUMNS,
   CATALOG_PAGE_SIZE,
   fetchAllKategori,
   fetchBukuCatalog,
+  fetchBukuDetail,
+  isMissingUrutanColumnError,
 } from "@/lib/queries/catalog";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { formatTanggalIndonesia } from "@/lib/utils/pdf-url";
@@ -98,6 +104,9 @@ export default function AdminPage() {
   const [kategoriList, setKategoriList] = useState<Kategori[]>([]);
   const [showModal, setShowModal] = useState(false);
   const [editingBook, setEditingBook] = useState<BukuDetail | null>(null);
+  const [draftOrders, setDraftOrders] = useState<Record<string, string>>({});
+  const [savingOrderIds, setSavingOrderIds] = useState<Record<string, boolean>>({});
+  const [savingBulkOrder, setSavingBulkOrder] = useState(false);
 
   useEffect(() => {
     const supabase = createClient();
@@ -212,16 +221,140 @@ export default function AdminPage() {
   );
 
   async function handleEditBook(id: string) {
-    const supabase = createClient();
-    const { data } = await supabase
-      .from("buku")
-      .select(BUKU_DETAIL_COLUMNS)
-      .eq("id", id)
-      .maybeSingle();
-    if (data) {
-      setEditingBook(data as unknown as BukuDetail);
-      setShowModal(true);
+    try {
+      const supabase = createClient();
+      const data = await fetchBukuDetail(supabase, id);
+      if (data) {
+        setEditingBook(data);
+        setShowModal(true);
+      }
+    } catch {
+      showToast("Gagal memuat detail buku.", "error");
     }
+  }
+
+  function getDirtyOrderUpdates(): Array<{ id: string; urutan: number }> {
+    const items = bookData?.items ?? [];
+    const updates: Array<{ id: string; urutan: number }> = [];
+    for (const item of items) {
+      const draft = draftOrders[item.id];
+      if (draft === undefined || draft.trim() === "") continue;
+      const parsed = Number(draft);
+      if (!Number.isFinite(parsed)) continue;
+      const normalized = Math.trunc(parsed);
+      if (normalized !== (item.urutan ?? 0)) {
+        updates.push({ id: item.id, urutan: normalized });
+      }
+    }
+    return updates;
+  }
+
+  async function saveBookOrders(
+    updates: Array<{ id: string; urutan: number }>,
+    options?: { bulk?: boolean }
+  ) {
+    if (updates.length === 0) return;
+
+    if (options?.bulk) {
+      setSavingBulkOrder(true);
+    } else {
+      setSavingOrderIds((prev) => {
+        const next = { ...prev };
+        for (const u of updates) next[u.id] = true;
+        return next;
+      });
+    }
+
+    try {
+      const supabase = createClient();
+      const results = await Promise.all(
+        updates.map(({ id, urutan }) =>
+          supabase.from("buku").update({ urutan }).eq("id", id)
+        )
+      );
+
+      const firstError = results.find((r) => r.error)?.error;
+      if (firstError) {
+        if (isMissingUrutanColumnError(firstError)) {
+          showToast(
+            "Kolom urutan belum tersedia di database. Jalankan supabase/upgrade_buku_urutan.sql di SQL Editor Supabase terlebih dahulu.",
+            "error"
+          );
+          return;
+        }
+        showToast("Gagal menyimpan urutan buku: " + firstError.message, "error");
+        return;
+      }
+
+      setDraftOrders((prev) => {
+        const next = { ...prev };
+        for (const u of updates) delete next[u.id];
+        return next;
+      });
+      await mutateBooks();
+      showToast("Urutan tampil buku berhasil diperbarui.", "success");
+    } finally {
+      if (options?.bulk) {
+        setSavingBulkOrder(false);
+      } else {
+        setSavingOrderIds((prev) => {
+          const next = { ...prev };
+          for (const u of updates) delete next[u.id];
+          return next;
+        });
+      }
+    }
+  }
+
+  async function handleSaveSingleOrder(item: BukuKatalogItem) {
+    const raw = draftOrders[item.id];
+    if (raw === undefined || raw.trim() === "") return;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed)) {
+      showToast("Urutan harus berupa angka yang valid.", "error");
+      return;
+    }
+    const normalized = Math.trunc(parsed);
+    if (normalized === (item.urutan ?? 0)) {
+      setDraftOrders((prev) => {
+        const next = { ...prev };
+        delete next[item.id];
+        return next;
+      });
+      return;
+    }
+    await saveBookOrders([{ id: item.id, urutan: normalized }]);
+  }
+
+  async function handleMoveBookOrder(index: number, direction: -1 | 1) {
+    const items = bookData?.items ?? [];
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= items.length) return;
+
+    const current = items[index];
+    const neighbor = items[targetIndex];
+    const currentOrder = current.urutan ?? 0;
+    const neighborOrder = neighbor.urutan ?? 0;
+
+    let updates: Array<{ id: string; urutan: number }>;
+    if (currentOrder !== neighborOrder) {
+      updates = [
+        { id: current.id, urutan: neighborOrder },
+        { id: neighbor.id, urutan: currentOrder },
+      ];
+    } else if (direction === -1) {
+      updates = [
+        { id: current.id, urutan: currentOrder },
+        { id: neighbor.id, urutan: currentOrder + 1 },
+      ];
+    } else {
+      updates = [
+        { id: current.id, urutan: neighborOrder + 1 },
+        { id: neighbor.id, urutan: neighborOrder },
+      ];
+    }
+
+    await saveBookOrders(updates);
   }
 
   async function handleDeleteBook(id: string, judul: string) {
@@ -362,7 +495,10 @@ export default function AdminPage() {
         </div>
       </div>
 
-      {activeTab === "buku" && (
+      {activeTab === "buku" && (() => {
+        const dirtyUpdates = getDirtyOrderUpdates();
+        const bookItems = bookData?.items ?? [];
+        return (
         <section className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative flex-1 max-w-md">
@@ -379,23 +515,46 @@ export default function AdminPage() {
               />
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setEditingBook(null);
-                setShowModal(true);
-              }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
-            >
-              <Plus className="h-4 w-4" />
-              Tambah Buku
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {dirtyUpdates.length > 0 && (
+                <button
+                  type="button"
+                  disabled={savingBulkOrder}
+                  onClick={() => saveBookOrders(dirtyUpdates, { bulk: true })}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-teal-700 bg-teal-50 px-4 py-2.5 text-sm font-semibold text-teal-800 hover:bg-teal-100 disabled:opacity-50 dark:border-teal-500 dark:bg-teal-950/60 dark:text-teal-300 dark:hover:bg-teal-900/60"
+                >
+                  {savingBulkOrder ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="h-4 w-4" />
+                  )}
+                  Simpan Urutan ({dirtyUpdates.length})
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingBook(null);
+                  setShowModal(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
+              >
+                <Plus className="h-4 w-4" />
+                Tambah Buku
+              </button>
+            </div>
           </div>
+
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Atur angka pada kolom <strong>Urutan</strong> atau gunakan tombol panah untuk menentukan urutan tampil di katalog (angka lebih kecil tampil lebih awal).
+          </p>
 
           <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
                 <tr>
+                  <th className="w-40 px-4 py-3">Urutan</th>
                   <th className="px-4 py-3">Judul & Penulis</th>
                   <th className="px-4 py-3">Kategori</th>
                   <th className="px-4 py-3">Kelas</th>
@@ -407,24 +566,107 @@ export default function AdminPage() {
                 {loadingBooks ? (
                   <tr>
                     <td
-                      colSpan={5}
+                      colSpan={6}
                       className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400"
                     >
                       Memuat daftar koleksi...
                     </td>
                   </tr>
-                ) : !bookData?.items.length ? (
+                ) : !bookItems.length ? (
                   <tr>
                     <td
-                      colSpan={5}
+                      colSpan={6}
                       className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400"
                     >
                       Belum ada koleksi buku.
                     </td>
                   </tr>
                 ) : (
-                  bookData.items.map((item) => (
+                  bookItems.map((item, idx) => {
+                    const currentOrder = item.urutan ?? 0;
+                    const draftVal = draftOrders[item.id];
+                    const displayVal = draftVal ?? String(currentOrder);
+                    const parsedDraft = Number(displayVal);
+                    const isDirty =
+                      draftVal !== undefined &&
+                      draftVal.trim() !== "" &&
+                      Number.isFinite(parsedDraft) &&
+                      Math.trunc(parsedDraft) !== currentOrder;
+                    const isRowSaving = Boolean(savingOrderIds[item.id]) || savingBulkOrder;
+
+                    return (
                     <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            aria-label={`Urutan tampil ${item.judul}`}
+                            value={displayVal}
+                            disabled={isRowSaving}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setDraftOrders((prev) => ({ ...prev, [item.id]: val }));
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                handleSaveSingleOrder(item);
+                              } else if (e.key === "Escape") {
+                                setDraftOrders((prev) => {
+                                  const next = { ...prev };
+                                  delete next[item.id];
+                                  return next;
+                                });
+                              }
+                            }}
+                            className={`w-16 rounded-lg border px-2 py-1 text-center text-xs font-semibold focus:border-teal-600 focus:outline-none disabled:opacity-50 dark:bg-slate-800 dark:text-slate-100 ${
+                              isDirty
+                                ? "border-teal-600 bg-teal-50/60 dark:border-teal-500 dark:bg-teal-950/40"
+                                : "border-slate-200 bg-white dark:border-slate-700"
+                            }`}
+                          />
+
+                          <div className="flex flex-col">
+                            <button
+                              type="button"
+                              disabled={idx === 0 || isRowSaving}
+                              onClick={() => handleMoveBookOrder(idx, -1)}
+                              title="Naikkan urutan"
+                              aria-label={`Naikkan urutan ${item.judul}`}
+                              className="rounded p-0.5 text-slate-500 hover:bg-slate-100 hover:text-teal-700 disabled:opacity-30 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-teal-400"
+                            >
+                              <ArrowUp className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === bookItems.length - 1 || isRowSaving}
+                              onClick={() => handleMoveBookOrder(idx, 1)}
+                              title="Turunkan urutan"
+                              aria-label={`Turunkan urutan ${item.judul}`}
+                              className="rounded p-0.5 text-slate-500 hover:bg-slate-100 hover:text-teal-700 disabled:opacity-30 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-teal-400"
+                            >
+                              <ArrowDown className="h-3 w-3" />
+                            </button>
+                          </div>
+
+                          {isDirty && (
+                            <button
+                              type="button"
+                              disabled={isRowSaving}
+                              onClick={() => handleSaveSingleOrder(item)}
+                              title="Simpan urutan baris ini"
+                              aria-label={`Simpan urutan ${item.judul}`}
+                              className="rounded-lg bg-teal-700 p-1 text-white hover:bg-teal-800 disabled:opacity-50"
+                            >
+                              {savingOrderIds[item.id] ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Check className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      </td>
                       <td className="px-4 py-3">
                         <Link
                           href={`/buku/${item.id}`}
@@ -475,7 +717,8 @@ export default function AdminPage() {
                         </div>
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -502,7 +745,8 @@ export default function AdminPage() {
             </div>
           )}
         </section>
-      )}
+        );
+      })()}
 
       {activeTab === "rekap" && (
         <section className="space-y-5">

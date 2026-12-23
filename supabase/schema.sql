@@ -85,6 +85,7 @@ create table if not exists public.buku (
   sumber_pdf text not null default 'external' check (sumber_pdf in ('external', 'storage')),
   ukuran_file_kb int,
   status text not null default 'tersedia' check (status in ('tersedia', 'arsip')),
+  urutan int not null default 0,
   total_dibaca int not null default 0,
   created_by uuid references public.profiles(id) on delete set null,
   created_at timestamptz not null default now(),
@@ -146,10 +147,29 @@ create table if not exists public.jurnal_like (
   unique (user_id, jurnal_id)
 );
 
--- 10. Tabel Sirkulasi Buku Fisik (Perpustakaan Cetak)
+-- 10. Tabel Data Master Buku Fisik (Perpustakaan Cetak)
+create table if not exists public.buku_fisik (
+  id uuid primary key default gen_random_uuid(),
+  kode_inventaris text,
+  judul text not null,
+  penulis text,
+  penerbit text,
+  tahun_terbit int,
+  isbn text,
+  kategori text,
+  rak text,
+  stok int not null default 1 check (stok >= 0),
+  dipinjam int not null default 0 check (dipinjam >= 0),
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- 11. Tabel Sirkulasi Buku Fisik (Perpustakaan Cetak)
 create table if not exists public.sirkulasi_fisik (
   id uuid primary key default gen_random_uuid(),
   buku_id uuid references public.buku(id) on delete set null,
+  buku_fisik_id uuid references public.buku_fisik(id) on delete set null,
   judul_buku text not null,
   peminjam_id uuid references public.profiles(id) on delete set null,
   nama_peminjam text not null,
@@ -175,6 +195,7 @@ create index if not exists idx_buku_kategori_id on public.buku using btree (kate
 create index if not exists idx_buku_judul on public.buku using btree (judul);
 create index if not exists idx_buku_penulis on public.buku using btree (penulis);
 create index if not exists idx_buku_status on public.buku using btree (status);
+create index if not exists idx_buku_urutan_created_at on public.buku using btree (urutan asc, created_at desc);
 create index if not exists idx_buku_created_at on public.buku using btree (created_at desc);
 
 create index if not exists idx_progres_user_id on public.progres_baca using btree (user_id);
@@ -190,6 +211,12 @@ create index if not exists idx_jurnal_user_id on public.jurnal_literasi using bt
 create index if not exists idx_jurnal_buku_id on public.jurnal_literasi using btree (buku_id);
 create index if not exists idx_jurnal_status on public.jurnal_literasi using btree (status_verifikasi);
 create index if not exists idx_jurnal_created_at on public.jurnal_literasi using btree (created_at desc);
+
+create index if not exists idx_buku_fisik_judul on public.buku_fisik using btree (judul);
+create index if not exists idx_buku_fisik_kode on public.buku_fisik using btree (kode_inventaris);
+create index if not exists idx_buku_fisik_created_at on public.buku_fisik using btree (created_at desc);
+create index if not exists idx_sirkulasi_buku_fisik_id on public.sirkulasi_fisik using btree (buku_fisik_id);
+create index if not exists idx_sirkulasi_peminjam_id on public.sirkulasi_fisik using btree (peminjam_id);
 
 -- ============================================================================
 -- TRIGGERS (updated_at & auto-create profile saat user mendaftar)
@@ -223,6 +250,60 @@ drop trigger if exists trg_jurnal_updated_at on public.jurnal_literasi;
 create trigger trg_jurnal_updated_at
   before update on public.jurnal_literasi
   for each row execute function public.set_updated_at();
+
+drop trigger if exists trg_buku_fisik_updated_at on public.buku_fisik;
+create trigger trg_buku_fisik_updated_at
+  before update on public.buku_fisik
+  for each row execute function public.set_updated_at();
+
+-- Sinkronkan jumlah buku fisik yang sedang dipinjam secara otomatis
+create or replace function public.sync_buku_fisik_dipinjam()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_old_id uuid;
+  v_new_id uuid;
+begin
+  if tg_op in ('UPDATE', 'DELETE') then
+    v_old_id := old.buku_fisik_id;
+  end if;
+  if tg_op in ('INSERT', 'UPDATE') then
+    v_new_id := new.buku_fisik_id;
+  end if;
+
+  if v_old_id is not null then
+    update public.buku_fisik
+    set dipinjam = (
+      select count(*)::int
+      from public.sirkulasi_fisik
+      where buku_fisik_id = v_old_id
+        and status <> 'kembali'
+    )
+    where id = v_old_id;
+  end if;
+
+  if v_new_id is not null and v_new_id is distinct from v_old_id then
+    update public.buku_fisik
+    set dipinjam = (
+      select count(*)::int
+      from public.sirkulasi_fisik
+      where buku_fisik_id = v_new_id
+        and status <> 'kembali'
+    )
+    where id = v_new_id;
+  end if;
+
+  return coalesce(new, old);
+end;
+$$;
+
+drop trigger if exists trg_sync_buku_fisik_dipinjam on public.sirkulasi_fisik;
+create trigger trg_sync_buku_fisik_dipinjam
+  after insert or update or delete on public.sirkulasi_fisik
+  for each row execute function public.sync_buku_fisik_dipinjam();
 
 create or replace function public.increment_buku_total_dibaca()
 returns trigger
@@ -280,6 +361,7 @@ alter table public.bookmark enable row level security;
 alter table public.jurnal_literasi enable row level security;
 alter table public.pengaturan_umum enable row level security;
 alter table public.jurnal_like enable row level security;
+alter table public.buku_fisik enable row level security;
 alter table public.sirkulasi_fisik enable row level security;
 
 -- PROFILES
@@ -438,6 +520,28 @@ create policy "jurnal_like_delete_own"
   to authenticated
   using ( (select auth.uid()) = user_id );
 
+-- DATA MASTER BUKU FISIK (Publik/peminjam dapat melihat ketersediaan stok, staff admin & pustakawan kelola penuh)
+create policy "buku_fisik_select_all"
+  on public.buku_fisik for select
+  to anon, authenticated
+  using ( true );
+
+create policy "buku_fisik_staff_insert"
+  on public.buku_fisik for insert
+  to authenticated
+  with check ( private.is_staff() );
+
+create policy "buku_fisik_staff_update"
+  on public.buku_fisik for update
+  to authenticated
+  using ( private.is_staff() )
+  with check ( private.is_staff() );
+
+create policy "buku_fisik_staff_delete"
+  on public.buku_fisik for delete
+  to authenticated
+  using ( private.is_staff() );
+
 -- SIRKULASI BUKU FISIK (Staff kelola semua, peminjam dapat melihat miliknya)
 create policy "sirkulasi_select_own_or_staff"
   on public.sirkulasi_fisik for select
@@ -474,8 +578,8 @@ create policy "pengaturan_admin_all"
 
 -- Pastikan role anon & authenticated memiliki izin akses Data API (RLS tetap membatasi baris)
 grant usage on schema public to anon, authenticated;
-grant select on public.kategori, public.buku, public.jurnal_literasi, public.jurnal_like, public.pengaturan_umum to anon, authenticated;
-grant select, insert, update, delete on public.profiles, public.progres_baca, public.bookmark, public.jurnal_literasi, public.sirkulasi_fisik to authenticated;
+grant select on public.kategori, public.buku, public.buku_fisik, public.jurnal_literasi, public.jurnal_like, public.pengaturan_umum to anon, authenticated;
+grant select, insert, update, delete on public.profiles, public.progres_baca, public.bookmark, public.jurnal_literasi, public.buku_fisik, public.sirkulasi_fisik to authenticated;
 grant insert, delete on public.jurnal_like to authenticated;
 grant insert, update, delete on public.buku, public.kategori, public.pengaturan_umum to authenticated;
 
