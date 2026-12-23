@@ -155,7 +155,12 @@ export function BookDetailClient({
           .maybeSingle(),
       ]);
 
-      setUserRole(normalizeUserRole(profileRes.data?.role));
+      const normalizedRole = normalizeUserRole(profileRes.data?.role);
+      setUserRole(normalizedRole);
+      if (normalizedRole === "admin") {
+        setIsBookmarked(false);
+        return;
+      }
       setIsBookmarked(Boolean(bmRes.data));
       if (progRes.data?.halaman_terakhir) {
         setInitialPage(progRes.data.halaman_terakhir);
@@ -350,25 +355,29 @@ export function BookDetailClient({
               <BookOpen className="h-4 w-4" />
               {showReader
                 ? "Tutup Pembaca"
-                : canRead
-                  ? "Baca E-Book Sekarang"
-                  : "Masuk untuk Membaca"}
+                : isAdmin
+                  ? "Pratinjau E-Book"
+                  : canRead
+                    ? "Baca E-Book Sekarang"
+                    : "Masuk untuk Membaca"}
             </button>
 
-            <button
-              type="button"
-              onClick={toggleBookmark}
-              className={`inline-flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors sm:w-auto ${
-                isBookmarked
-                  ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-              }`}
-            >
-              <Bookmark
-                className={`h-4 w-4 ${isBookmarked ? "fill-amber-500 text-amber-500" : ""}`}
-              />
-              {isBookmarked ? "Tersimpan di Favorit" : "Simpan Favorit"}
-            </button>
+            {!isAdmin && (
+              <button
+                type="button"
+                onClick={toggleBookmark}
+                className={`inline-flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors sm:w-auto ${
+                  isBookmarked
+                    ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                }`}
+              >
+                <Bookmark
+                  className={`h-4 w-4 ${isBookmarked ? "fill-amber-500 text-amber-500" : ""}`}
+                />
+                {isBookmarked ? "Tersimpan di Favorit" : "Simpan Favorit"}
+              </button>
+            )}
           </div>
         </div>
       </section>
@@ -416,6 +425,12 @@ export function BookDetailClient({
               >
                 Masuk Sekarang
               </Link>
+            </div>
+          ) : isAdmin ? (
+            <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300">
+              Akun Administrator berperan sebagai pengelola sistem, bukan
+              pembaca. Verifikasi jurnal siswa dapat dilakukan melalui Panel
+              Admin.
             </div>
           ) : (
             <form onSubmit={handleSubmitJurnal} className="mt-4 space-y-3.5">

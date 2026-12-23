@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, BookOpen } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { normalizeUserRole } from "@/lib/utils/role";
 import type { ProgresBaca } from "@/types/database";
 
 export function QuickResumeBanner() {
@@ -16,19 +17,32 @@ export function QuickResumeBanner() {
     supabase.auth.getUser().then(async ({ data: { user } }) => {
       if (!user || !active) return;
 
-      const { data } = await supabase
-        .from("progres_baca")
-        .select(
-          "id, user_id, buku_id, halaman_terakhir, total_halaman, persentase, status, terakhir_dibaca_at, buku:buku_id(id, judul, penulis, cover_url, jumlah_halaman)"
-        )
-        .eq("user_id", user.id)
-        .eq("status", "sedang_dibaca")
-        .order("terakhir_dibaca_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
+      const [profileRes, progressRes] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", user.id)
+          .maybeSingle(),
+        supabase
+          .from("progres_baca")
+          .select(
+            "id, user_id, buku_id, halaman_terakhir, total_halaman, persentase, status, terakhir_dibaca_at, buku:buku_id(id, judul, penulis, cover_url, jumlah_halaman)"
+          )
+          .eq("user_id", user.id)
+          .eq("status", "sedang_dibaca")
+          .order("terakhir_dibaca_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+      ]);
 
-      if (active && data) {
-        setRecent(data as unknown as ProgresBaca);
+      if (!active) return;
+      if (normalizeUserRole(profileRes.data?.role) === "admin") {
+        setRecent(null);
+        return;
+      }
+
+      if (progressRes.data) {
+        setRecent(progressRes.data as unknown as ProgresBaca);
       }
     });
 

@@ -46,7 +46,7 @@ export function PdfReader({
   const { showToast } = useToast();
   const totalHalaman = Math.max(1, totalHalamanDefault || 100);
   const [halaman, setHalaman] = useState<number>(() => {
-    if (userId) {
+    if (userId && !isAdmin) {
       const local = getLocalReadingProgress(bukuId);
       if (local && local.halamanTerakhir > 0) {
         return Math.min(local.halamanTerakhir, totalHalaman);
@@ -90,7 +90,7 @@ export function PdfReader({
 
   const syncToSupabase = useCallback(
     async (targetPage: number, markDone = false) => {
-      if (!userId) return;
+      if (!userId || isAdmin) return;
       setSyncStatus("saving");
       const persentase = markDone
         ? 100
@@ -118,16 +118,16 @@ export function PdfReader({
         setSyncStatus("idle");
       }
     },
-    [bukuId, totalHalaman, userId]
+    [bukuId, isAdmin, totalHalaman, userId]
   );
 
-  // Simpan dulu ke localStorage setiap ganti halaman (khusus anggota login), lalu debounce sync ke Supabase (1.5 detik)
+  // Simpan dulu ke localStorage setiap ganti halaman (khusus pembaca non-admin), lalu debounce sync ke Supabase (1.5 detik)
   const handlePageChange = useCallback(
     (nextPage: number) => {
       const clamped = Math.min(Math.max(1, nextPage), totalHalaman);
       setHalaman(clamped);
 
-      if (!userId) return;
+      if (!userId || isAdmin) return;
       saveLocalReadingProgress(bukuId, {
         halamanTerakhir: clamped,
         totalHalaman,
@@ -139,7 +139,7 @@ export function PdfReader({
         syncToSupabase(clamped);
       }, 1500);
     },
-    [bukuId, syncToSupabase, totalHalaman, userId]
+    [bukuId, isAdmin, syncToSupabase, totalHalaman, userId]
   );
 
   // Sinkronkan progres terakhir saat komponen ditutup jika ada perubahan yang belum tersimpan
@@ -152,7 +152,7 @@ export function PdfReader({
   }, []);
 
   async function handleCloseReader() {
-    if (userId && halaman !== lastSyncedPageRef.current) {
+    if (userId && !isAdmin && halaman !== lastSyncedPageRef.current) {
       await syncToSupabase(halaman);
     }
     onClose();
@@ -177,9 +177,15 @@ export function PdfReader({
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{judul}</p>
             <p className="text-[11px] text-slate-400">
-              Progres: Hal. {halaman} / {totalHalaman} ({persentase}%)
-              {syncStatus === "saving" && " • Menyimpan..."}
-              {syncStatus === "saved" && " • Tersimpan"}
+              {isAdmin ? (
+                <>Mode Pratinjau Pengelola • Hal. {halaman} / {totalHalaman}</>
+              ) : (
+                <>
+                  Progres: Hal. {halaman} / {totalHalaman} ({persentase}%)
+                  {syncStatus === "saving" && " • Menyimpan..."}
+                  {syncStatus === "saved" && " • Tersimpan"}
+                </>
+              )}
             </p>
           </div>
 
@@ -302,7 +308,7 @@ export function PdfReader({
               </button>
             )}
 
-            {userId && (
+            {userId && !isAdmin && (
               <>
                 <button
                   type="button"
