@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Loader2, Upload, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { isMissingUrutanColumnError } from "@/lib/queries/catalog";
-import { compressCoverToWebP } from "@/lib/utils/image-compress";
+import { uploadCompressedCover } from "@/lib/utils/storage";
 import type { BukuDetail, Kategori, PdfSource } from "@/types/database";
 
 const MAX_PDF_BYTES = 10 * 1024 * 1024; // Batas ketat 10 MB untuk hemat kuota 1 GB
@@ -68,20 +68,7 @@ export function BookFormModal({
 
       // 1. Kompres otomatis cover ke WebP (maks lebar 500px, kualitas 72%) lalu upload dengan cacheControl 1 tahun
       if (coverFile) {
-        const compressed = await compressCoverToWebP(coverFile, 500, 0.72);
-        const { data: uploadCover, error: coverErr } = await supabase.storage
-          .from("covers")
-          .upload(compressed.name, compressed, {
-            cacheControl: "31536000",
-            contentType: "image/webp",
-            upsert: false,
-          });
-        if (coverErr) throw coverErr;
-
-        const { data: pubCover } = supabase.storage
-          .from("covers")
-          .getPublicUrl(uploadCover.path);
-        finalCoverUrl = pubCover.publicUrl;
+        finalCoverUrl = await uploadCompressedCover(supabase, coverFile);
       }
 
       // 2. Jika memilih upload PDF langsung ke bucket (opsional dengan batas ketat 10 MB)

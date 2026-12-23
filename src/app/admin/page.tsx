@@ -28,6 +28,7 @@ import {
 } from "@/lib/queries/catalog";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { formatTanggalIndonesia } from "@/lib/utils/pdf-url";
+import { extractStoragePath } from "@/lib/utils/storage";
 import { useToast } from "@/components/providers/toast-provider";
 import { BookFormModal } from "@/components/admin/book-form-modal";
 import type {
@@ -38,14 +39,6 @@ import type {
   LeaderboardKelas,
   UserRole,
 } from "@/types/database";
-
-function extractStoragePath(publicUrl: string | null | undefined, bucket: string): string | null {
-  if (!publicUrl) return null;
-  const marker = `/storage/v1/object/public/${bucket}/`;
-  const idx = publicUrl.indexOf(marker);
-  if (idx === -1) return null;
-  return decodeURIComponent(publicUrl.slice(idx + marker.length).split("?")[0]);
-}
 
 // Lazy load komponen grafik, export Excel, anggota & sirkulasi di sisi browser
 const LiteracyStatsChart = dynamic(
@@ -477,11 +470,12 @@ export default function AdminPage() {
             <ShieldCheck className="h-6 w-6 text-amber-600" />
             {isAdmin ? "Panel Administrator Sistem" : "Panel Pustakawan"}
           </h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {isAdmin
-              ? "Kontrol penuh sistem, koleksi buku, sirkulasi, moderasi jurnal, analitik, anggota, dan pengaturan."
-              : "Kelola koleksi buku, sirkulasi peminjaman buku, moderasi & rekap jurnal, analitik, dan anggota."}
-          </p>
+          {!isAdmin && (
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Kelola koleksi buku, sirkulasi peminjaman buku, moderasi &amp; rekap
+              jurnal, analitik, dan anggota.
+            </p>
+          )}
         </div>
 
         <div className="inline-flex flex-wrap rounded-xl bg-slate-200/70 p-1 text-xs font-semibold dark:bg-slate-800">

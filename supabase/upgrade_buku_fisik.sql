@@ -15,6 +15,7 @@ create table if not exists public.buku_fisik (
   isbn text,
   kategori text,
   rak text,
+  cover_url text,
   stok int not null default 1 check (stok >= 0),
   dipinjam int not null default 0 check (dipinjam >= 0),
   created_by uuid references public.profiles(id) on delete set null,
@@ -24,6 +25,9 @@ create table if not exists public.buku_fisik (
 
 alter table public.buku_fisik
   add column if not exists dipinjam int not null default 0 check (dipinjam >= 0);
+
+alter table public.buku_fisik
+  add column if not exists cover_url text;
 
 -- 2. Tambahkan relasi opsional buku_fisik_id pada sirkulasi_fisik
 alter table public.sirkulasi_fisik

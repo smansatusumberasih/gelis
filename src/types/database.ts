@@ -144,6 +144,7 @@ export interface BukuFisik {
   isbn: string | null;
   kategori: string | null;
   rak: string | null;
+  cover_url?: string | null;
   stok: number;
   dipinjam?: number;
   created_at: string;

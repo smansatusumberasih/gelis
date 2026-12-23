@@ -152,7 +152,7 @@ export async function fetchAllKategori(
 const BUKU_FISIK_BASE_COLUMNS =
   "id, kode_inventaris, judul, penulis, penerbit, tahun_terbit, isbn, kategori, rak, stok, created_at";
 
-export const BUKU_FISIK_COLUMNS = `${BUKU_FISIK_BASE_COLUMNS}, dipinjam`;
+export const BUKU_FISIK_COLUMNS = `${BUKU_FISIK_BASE_COLUMNS}, cover_url, dipinjam`;
 
 export function getAvailablePhysicalStock(
   book: Pick<BukuFisik, "stok" | "dipinjam">
@@ -177,17 +177,22 @@ export function isMissingBukuFisikError(error: unknown): boolean {
   );
 }
 
-function isMissingDipinjamColumnError(error: unknown): boolean {
+function isMissingColumnError(error: unknown, column: string): boolean {
   if (!error || typeof error !== "object") return false;
   const err = error as { code?: unknown; message?: unknown; details?: unknown };
   const code = typeof err.code === "string" ? err.code : "";
   const msg = typeof err.message === "string" ? err.message.toLowerCase() : "";
   const details =
     typeof err.details === "string" ? err.details.toLowerCase() : "";
+  const col = column.toLowerCase();
   return (
     (code === "42703" || code === "PGRST204") &&
-    (msg.includes("dipinjam") || details.includes("dipinjam"))
+    (msg.includes(col) || details.includes(col))
   );
+}
+
+export function isMissingCoverUrlColumnError(error: unknown): boolean {
+  return isMissingColumnError(error, "cover_url");
 }
 
 export interface PhysicalBooksQueryParams {
@@ -199,16 +204,23 @@ export interface PhysicalBooksQueryParams {
 async function queryPhysicalBooks(
   supabase: SupabaseClient,
   params: PhysicalBooksQueryParams,
-  withDipinjam: boolean
+  withDipinjam: boolean,
+  withCoverUrl: boolean
 ): Promise<{ items: BukuFisik[]; total: number; error: unknown }> {
   const pageSize = params.pageSize ?? 20;
   const page = Math.max(1, params.page ?? 1);
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
 
+  const cols = [
+    BUKU_FISIK_BASE_COLUMNS,
+    ...(withCoverUrl ? ["cover_url"] : []),
+    ...(withDipinjam ? ["dipinjam"] : []),
+  ].join(", ");
+
   let query = supabase
     .from("buku_fisik")
-    .select(withDipinjam ? BUKU_FISIK_COLUMNS : BUKU_FISIK_BASE_COLUMNS, {
+    .select(cols, {
       count: "exact",
     })
     .order("judul", { ascending: true })
@@ -237,14 +249,36 @@ export async function fetchPhysicalBooksList(
   supabase: SupabaseClient,
   params: PhysicalBooksQueryParams = {}
 ): Promise<{ items: BukuFisik[]; total: number }> {
-  const first = await queryPhysicalBooks(supabase, params, true);
-  if (first.error) {
-    if (isMissingDipinjamColumnError(first.error)) {
-      const fallback = await queryPhysicalBooks(supabase, params, false);
-      if (fallback.error) throw fallback.error;
-      return { items: fallback.items, total: fallback.total };
+  let withDipinjam = true;
+  let withCoverUrl = true;
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const res = await queryPhysicalBooks(
+      supabase,
+      params,
+      withDipinjam,
+      withCoverUrl
+    );
+    if (!res.error) {
+      return { items: res.items, total: res.total };
     }
-    throw first.error;
+    if (withDipinjam && isMissingColumnError(res.error, "dipinjam")) {
+      withDipinjam = false;
+      continue;
+    }
+    if (withCoverUrl && isMissingColumnError(res.error, "cover_url")) {
+      withCoverUrl = false;
+      continue;
+    }
+    throw res.error;
   }
-  return { items: first.items, total: first.total };
+
+  const finalRes = await queryPhysicalBooks(
+    supabase,
+    params,
+    withDipinjam,
+    withCoverUrl
+  );
+  if (finalRes.error) throw finalRes.error;
+  return { items: finalRes.items, total: finalRes.total };
 }

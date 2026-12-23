@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import useSWR from "swr";
 import {
@@ -171,14 +172,34 @@ export function PhysicalCatalogSection() {
                       )}
                     </div>
 
-                    <h3 className="line-clamp-2 text-sm font-bold text-slate-900 dark:text-slate-100">
-                      {book.judul}
-                    </h3>
-                    <p className="mt-0.5 line-clamp-1 text-xs text-slate-500 dark:text-slate-400">
-                      {book.penulis || "Tanpa penulis"}
-                      {book.penerbit ? ` • ${book.penerbit}` : ""}
-                      {book.tahun_terbit ? ` (${book.tahun_terbit})` : ""}
-                    </p>
+                    <div className="flex gap-3">
+                      <div className="relative h-24 w-16 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
+                        {book.cover_url ? (
+                          <Image
+                            src={book.cover_url}
+                            alt={`Sampul ${book.judul}`}
+                            fill
+                            unoptimized
+                            loading="lazy"
+                            className="object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-teal-700 to-emerald-900 text-white/85">
+                            <BookCopy className="h-6 w-6" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="line-clamp-2 text-sm font-bold text-slate-900 dark:text-slate-100">
+                          {book.judul}
+                        </h3>
+                        <p className="mt-0.5 line-clamp-2 text-xs text-slate-500 dark:text-slate-400">
+                          {book.penulis || "Tanpa penulis"}
+                          {book.penerbit ? ` • ${book.penerbit}` : ""}
+                          {book.tahun_terbit ? ` (${book.tahun_terbit})` : ""}
+                        </p>
+                      </div>
+                    </div>
                   </div>
 
                   <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-3 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
