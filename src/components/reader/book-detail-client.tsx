@@ -20,8 +20,9 @@ import {
   formatTanggalIndonesia,
   normalizePdfViewerUrl,
 } from "@/lib/utils/pdf-url";
+import { normalizeUserRole } from "@/lib/utils/role";
 import { useToast } from "@/components/providers/toast-provider";
-import type { BukuDetail, JurnalLiterasi } from "@/types/database";
+import type { BukuDetail, JurnalLiterasi, UserRole } from "@/types/database";
 
 // Lazy load komponen berat PDF Reader di sisi klien
 const PdfReader = dynamic(
@@ -49,6 +50,7 @@ export function BookDetailClient({
   const router = useRouter();
   const { showToast } = useToast();
   const [userId, setUserId] = useState<string | null>(null);
+  const [userRole, setUserRole] = useState<UserRole | null>(null);
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [initialPage, setInitialPage] = useState(1);
   const [showReader, setShowReader] = useState(false);
@@ -120,8 +122,13 @@ export function BookDetailClient({
       if (!user) return;
       setUserId(user.id);
 
-      // Jalankan query bookmark & progres secara paralel
-      const [bmRes, progRes] = await Promise.all([
+      // Jalankan query profil, bookmark & progres secara paralel
+      const [profileRes, bmRes, progRes] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", user.id)
+          .maybeSingle(),
         supabase
           .from("bookmark")
           .select("id")
@@ -136,6 +143,7 @@ export function BookDetailClient({
           .maybeSingle(),
       ]);
 
+      setUserRole(normalizeUserRole(profileRes.data?.role));
       setIsBookmarked(Boolean(bmRes.data));
       if (progRes.data?.halaman_terakhir) {
         setInitialPage(progRes.data.halaman_terakhir);
@@ -220,6 +228,8 @@ export function BookDetailClient({
     }
   }
 
+  const isAdmin = userRole === "admin";
+
   return (
     <div className="space-y-8">
       <Link
@@ -233,7 +243,12 @@ export function BookDetailClient({
 
       {/* Kartu Detail Buku */}
       <section className="grid gap-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:grid-cols-[220px_1fr] sm:p-7 dark:border-slate-800 dark:bg-slate-900">
-        <div className="relative mx-auto aspect-[3/4] w-40 overflow-hidden rounded-2xl bg-slate-100 shadow-sm sm:w-full dark:bg-slate-800">
+        <div
+          onContextMenu={(e) => {
+            if (!isAdmin) e.preventDefault();
+          }}
+          className="relative mx-auto aspect-[3/4] w-40 select-none overflow-hidden rounded-2xl bg-slate-100 shadow-sm sm:w-full dark:bg-slate-800"
+        >
           {buku.cover_url && !coverError ? (
             <Image
               src={buku.cover_url}
@@ -245,6 +260,7 @@ export function BookDetailClient({
               loading="eager"
               fetchPriority="high"
               decoding="async"
+              draggable={isAdmin}
               onError={() => setCoverError(true)}
               className="object-cover"
             />
@@ -348,6 +364,7 @@ export function BookDetailClient({
           pdfUrl={buku.pdf_url}
           totalHalamanDefault={buku.jumlah_halaman}
           userId={userId}
+          isAdmin={isAdmin}
           initialPage={initialPage}
           onClose={() => setShowReader(false)}
         />

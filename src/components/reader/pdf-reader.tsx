@@ -28,6 +28,7 @@ interface PdfReaderProps {
   pdfUrl: string;
   totalHalamanDefault: number;
   userId: string | null;
+  isAdmin?: boolean;
   initialPage: number;
   onClose: () => void;
 }
@@ -38,6 +39,7 @@ export function PdfReader({
   pdfUrl,
   totalHalamanDefault,
   userId,
+  isAdmin = false,
   initialPage,
   onClose,
 }: PdfReaderProps) {
@@ -67,10 +69,11 @@ export function PdfReader({
       ? `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(embedUrl)}`
       : embedUrl;
   const activeBaseUrl = useCompatViewer ? compatUrl : embedUrl;
+  const toolbarParam = isAdmin ? "toolbar=1" : "toolbar=0&navpanes=0";
   const viewerSrc =
     isGoogleDrive || useCompatViewer
       ? activeBaseUrl
-      : `${activeBaseUrl}#page=${halaman}&zoom=${zoom}&toolbar=1`;
+      : `${activeBaseUrl}#page=${halaman}&zoom=${zoom}&${toolbarParam}`;
 
   const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
   const iframeLoading = Boolean(viewerSrc) && loadedUrl !== activeBaseUrl;
@@ -156,6 +159,9 @@ export function PdfReader({
 
   return (
     <div
+      onContextMenu={(e) => {
+        if (!isAdmin) e.preventDefault();
+      }}
       className={
         fullscreen
           ? "fixed inset-0 z-50 flex h-[100dvh] flex-col bg-slate-900"
@@ -176,16 +182,18 @@ export function PdfReader({
 
           {/* Tombol cepat di kanan atas untuk layar mobile */}
           <div className="flex shrink-0 items-center gap-1 sm:hidden">
-            <a
-              href={pdfUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded-lg bg-slate-800 p-2 text-slate-200 hover:bg-slate-700"
-              title="Buka di tab baru"
-              aria-label="Buka PDF di tab baru"
-            >
-              <ExternalLink className="h-4 w-4" />
-            </a>
+            {isAdmin && (
+              <a
+                href={pdfUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-lg bg-slate-800 p-2 text-slate-200 hover:bg-slate-700"
+                title="Buka di tab baru"
+                aria-label="Buka PDF di tab baru"
+              >
+                <ExternalLink className="h-4 w-4" />
+              </a>
+            )}
             <button
               type="button"
               onClick={() => setFullscreen((f) => !f)}
@@ -320,16 +328,18 @@ export function PdfReader({
             )}
 
             <div className="hidden items-center gap-1.5 sm:flex">
-              <a
-                href={pdfUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-lg bg-slate-800 p-1.5 text-slate-200 hover:bg-slate-700"
-                title="Buka di tab baru"
-                aria-label="Buka PDF di tab baru"
-              >
-                <ExternalLink className="h-4 w-4" />
-              </a>
+              {isAdmin && (
+                <a
+                  href={pdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg bg-slate-800 p-1.5 text-slate-200 hover:bg-slate-700"
+                  title="Buka di tab baru"
+                  aria-label="Buka PDF di tab baru"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                </a>
+              )}
 
               <button
                 type="button"
@@ -374,15 +384,19 @@ export function PdfReader({
             >
               Pakai Mode Mobile
             </button>
-            <span className="text-slate-600">•</span>
-            <a
-              href={pdfUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-semibold text-amber-400 underline"
-            >
-              Tab Baru
-            </a>
+            {isAdmin && (
+              <>
+                <span className="text-slate-600">•</span>
+                <a
+                  href={pdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-amber-400 underline"
+                >
+                  Tab Baru
+                </a>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -422,15 +436,17 @@ export function PdfReader({
                       Coba Mode Mobile
                     </button>
                   )}
-                  <a
-                    href={pdfUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" />
-                    Buka langsung di tab baru
-                  </a>
+                  {isAdmin && (
+                    <a
+                      href={pdfUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      Buka langsung di tab baru
+                    </a>
+                  )}
                 </div>
               </div>
             )}

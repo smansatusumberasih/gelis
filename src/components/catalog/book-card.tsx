@@ -22,7 +22,10 @@ export function BookCard({
       prefetch={false}
       className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-all hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-teal-700"
     >
-      <div className="book-stage relative aspect-[3/4] w-full overflow-hidden bg-gradient-to-b from-slate-100 to-slate-200/70 p-3 sm:p-3.5 dark:from-slate-800/90 dark:to-slate-900">
+      <div
+        onContextMenu={(e) => e.preventDefault()}
+        className="book-stage relative aspect-[3/4] w-full select-none overflow-hidden bg-gradient-to-b from-slate-100 to-slate-200/70 p-3 sm:p-3.5 dark:from-slate-800/90 dark:to-slate-900"
+      >
         <div className="book-3d h-full w-full">
           {/* Inner stacked pages revealed when the cover opens */}
           <div aria-hidden="true" className="book-pages" />
@@ -39,6 +42,7 @@ export function BookCard({
                 loading={priority ? "eager" : "lazy"}
                 fetchPriority={priority ? "high" : "auto"}
                 decoding="async"
+                draggable={false}
                 onError={() => setImgError(true)}
                 className="object-cover"
               />
