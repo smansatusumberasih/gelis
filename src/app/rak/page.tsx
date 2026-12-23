@@ -455,7 +455,7 @@ export default function RakBukukuPage() {
                           type="button"
                           onClick={() => handleRemoveBookmark(item.id)}
                           title="Hapus dari daftar"
-                          className="rounded-lg p-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950"
+                          className="rounded-lg p-2 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>

@@ -35,8 +35,8 @@ const PdfReader = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-96 items-center justify-center rounded-2xl border border-slate-200 bg-slate-100 text-sm text-slate-600">
-        <Loader2 className="mr-2 h-5 w-5 animate-spin text-teal-700" />
+      <div className="flex h-96 items-center justify-center rounded-2xl border border-slate-200 bg-slate-100 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+        <Loader2 className="mr-2 h-5 w-5 animate-spin text-teal-700 dark:text-teal-400" />
         Memuat pembaca e-book PDF...
       </div>
     ),

@@ -110,7 +110,7 @@ export default function FavoritPage() {
                       type="button"
                       onClick={() => removeBookmark(item.id)}
                       title="Hapus dari favorit"
-                      className="absolute top-2.5 right-2.5 rounded-full bg-white/90 p-1.5 text-rose-600 shadow-xs hover:bg-rose-50 dark:bg-slate-900/90 dark:hover:bg-rose-950"
+                      className="absolute top-2.5 right-2.5 rounded-full bg-white/90 p-1.5 text-rose-600 shadow-xs hover:bg-rose-50 dark:bg-slate-900/90 dark:text-rose-400 dark:hover:bg-rose-950"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

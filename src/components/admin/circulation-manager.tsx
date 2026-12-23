@@ -443,7 +443,7 @@ export function CirculationManager({
         >
           {!isDigitalMode && missingPhysicalTable && (
             <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
               <div>
                 Tabel <code>buku_fisik</code> belum tersedia di Supabase.
                 Jalankan <code>supabase/upgrade_buku_fisik.sql</code> pada SQL
@@ -488,7 +488,7 @@ export function CirculationManager({
                     type="button"
                     onClick={() => setSelectedUser(null)}
                     title="Hapus pilihan"
-                    className="rounded-lg p-1 text-slate-500 hover:bg-white dark:hover:bg-slate-800"
+                    className="rounded-lg p-1 text-slate-500 hover:bg-white dark:text-slate-400 dark:hover:bg-slate-800"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -523,11 +523,11 @@ export function CirculationManager({
 
                   <div className="max-h-44 overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:divide-slate-800">
                     {loadingUsers ? (
-                      <p className="p-3 text-center text-[11px] text-slate-500">
+                      <p className="p-3 text-center text-[11px] text-slate-500 dark:text-slate-400">
                         Memuat daftar pengguna...
                       </p>
                     ) : !userOptions?.length ? (
-                      <p className="p-3 text-center text-[11px] text-slate-500">
+                      <p className="p-3 text-center text-[11px] text-slate-500 dark:text-slate-400">
                         Pengguna tidak ditemukan. Ubah kata kunci atau filter
                         peran.
                       </p>
@@ -603,7 +603,7 @@ export function CirculationManager({
                       type="button"
                       onClick={() => setSelectedDigitalBook(null)}
                       title="Ganti buku"
-                      className="rounded-lg p-1 text-slate-500 hover:bg-white dark:hover:bg-slate-800"
+                      className="rounded-lg p-1 text-slate-500 hover:bg-white dark:text-slate-400 dark:hover:bg-slate-800"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -645,7 +645,7 @@ export function CirculationManager({
                       type="button"
                       onClick={() => setSelectedPhysicalBook(null)}
                       title="Ganti buku"
-                      className="rounded-lg p-1 text-slate-500 hover:bg-white dark:hover:bg-slate-800"
+                      className="rounded-lg p-1 text-slate-500 hover:bg-white dark:text-slate-400 dark:hover:bg-slate-800"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -716,11 +716,11 @@ export function CirculationManager({
                   <div className="max-h-44 overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:divide-slate-800">
                     {isDigitalMode ? (
                       loadingDigitalBooks ? (
-                        <p className="p-3 text-center text-[11px] text-slate-500">
+                        <p className="p-3 text-center text-[11px] text-slate-500 dark:text-slate-400">
                           Memuat daftar buku elektronik...
                         </p>
                       ) : !digitalBookOptions?.length ? (
-                        <p className="p-3 text-center text-[11px] text-slate-500">
+                        <p className="p-3 text-center text-[11px] text-slate-500 dark:text-slate-400">
                           Buku elektronik tidak ditemukan.
                         </p>
                       ) : (
@@ -747,11 +747,11 @@ export function CirculationManager({
                         ))
                       )
                     ) : loadingPhysicalBooks ? (
-                      <p className="p-3 text-center text-[11px] text-slate-500">
+                      <p className="p-3 text-center text-[11px] text-slate-500 dark:text-slate-400">
                         Memuat daftar buku cetak...
                       </p>
                     ) : !physicalBookOptions?.length ? (
-                      <div className="p-3 text-center text-[11px] text-slate-500">
+                      <div className="p-3 text-center text-[11px] text-slate-500 dark:text-slate-400">
                         <p>Belum ada data buku cetak yang cocok.</p>
                         {onOpenPrintCollection && (
                           <button
@@ -863,7 +863,7 @@ export function CirculationManager({
               <tr>
                 <td
                   colSpan={5}
-                  className="px-4 py-8 text-center text-xs text-slate-500"
+                  className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400"
                 >
                   Memuat data sirkulasi...
                 </td>
@@ -872,7 +872,7 @@ export function CirculationManager({
               <tr>
                 <td
                   colSpan={5}
-                  className="px-4 py-8 text-center text-xs text-slate-500"
+                  className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400"
                 >
                   {isDigitalMode
                     ? "Belum ada catatan peminjaman buku elektronik."
@@ -936,7 +936,7 @@ export function CirculationManager({
                             type="button"
                             onClick={() => handleExtend(item)}
                             title="Perpanjang 7 hari"
-                            className="rounded-lg p-1.5 text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-950"
+                            className="rounded-lg p-1.5 text-sky-600 hover:bg-sky-50 dark:text-sky-400 dark:hover:bg-sky-950"
                           >
                             <CalendarPlus className="h-4 w-4" />
                           </button>
@@ -944,7 +944,7 @@ export function CirculationManager({
                             type="button"
                             onClick={() => handleReturn(item.id)}
                             title="Tandai kembali"
-                            className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950"
+                            className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950"
                           >
                             <CheckCircle2 className="h-4 w-4" />
                           </button>
@@ -954,7 +954,7 @@ export function CirculationManager({
                         type="button"
                         onClick={() => handleDelete(item.id)}
                         title="Hapus catatan"
-                        className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950"
+                        className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>

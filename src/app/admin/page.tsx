@@ -484,7 +484,7 @@ export default function AdminPage() {
   if (!authorized) {
     return (
       <div className="mx-auto max-w-lg rounded-3xl border border-amber-200 bg-amber-50 p-8 text-center dark:border-amber-800/60 dark:bg-amber-950/40">
-        <ShieldAlert className="mx-auto mb-3 h-10 w-10 text-amber-600" />
+        <ShieldAlert className="mx-auto mb-3 h-10 w-10 text-amber-600 dark:text-amber-400" />
         <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100">
           Akses Terbatas — Panel Pustakawan
         </h1>
@@ -520,7 +520,7 @@ export default function AdminPage() {
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900 dark:text-slate-100">
-            <ShieldCheck className="h-6 w-6 text-amber-600" />
+            <ShieldCheck className="h-6 w-6 text-amber-600 dark:text-amber-400" />
             {isAdmin ? "Panel Administrator Sistem" : "Panel Pustakawan"}
           </h1>
           {!isAdmin && (
@@ -791,7 +791,7 @@ export default function AdminPage() {
                             <button
                               type="button"
                               onClick={() => handleDeleteBook(item.id, item.judul)}
-                              className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950"
+                              className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950"
                               title="Hapus buku"
                             >
                               <Trash2 className="h-4 w-4" />
@@ -929,7 +929,7 @@ export default function AdminPage() {
                               type="button"
                               onClick={() => handleDeleteJurnal(j.id)}
                               title="Hapus resensi"
-                              className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950"
+                              className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -985,7 +985,7 @@ export default function AdminPage() {
               </h3>
               <div className="mt-3 space-y-2.5">
                 {!(recapData?.topBuku ?? []).length ? (
-                  <p className="text-xs text-slate-500">Belum ada data baca.</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Belum ada data baca.</p>
                 ) : (
                   (recapData?.topBuku ?? []).map((b, i) => (
                     <div
@@ -1010,7 +1010,7 @@ export default function AdminPage() {
               </h3>
               <div className="mt-3 space-y-2.5">
                 {!(recapData?.kelasStats ?? []).length ? (
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Belum ada progres per kelas.
                   </p>
                 ) : (

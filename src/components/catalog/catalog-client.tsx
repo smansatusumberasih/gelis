@@ -210,11 +210,11 @@ export function CatalogClient({
       {isLoading ? (
         <CatalogSkeleton count={10} />
       ) : error ? (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center text-sm text-rose-700">
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center text-sm text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/60 dark:text-rose-300">
           <p className="font-semibold">
             Gagal memuat katalog buku. Pastikan konfigurasi Supabase sudah benar.
           </p>
-          <p className="mt-1 text-xs text-rose-600/90">
+          <p className="mt-1 text-xs text-rose-600/90 dark:text-rose-300/90">
             Detail:{" "}
             {error instanceof Error
               ? error.message

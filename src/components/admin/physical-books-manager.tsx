@@ -405,7 +405,7 @@ export function PhysicalBooksManager({
     <div className="space-y-4">
       {missingTable && (
         <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
           <div>
             <p className="font-bold">Tabel Data Buku Fisik Belum Diaktifkan</p>
             <p className="mt-0.5">
@@ -677,13 +677,13 @@ export function PhysicalBooksManager({
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {isLoading ? (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-xs text-slate-500">
+                <td colSpan={5} className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
                   Memuat data buku fisik...
                 </td>
               </tr>
             ) : !data?.items.length ? (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-xs text-slate-500">
+                <td colSpan={5} className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
                   Belum ada data buku cetak. Tambahkan manual atau impor menggunakan Template Excel.
                 </td>
               </tr>
@@ -770,7 +770,7 @@ export function PhysicalBooksManager({
                         type="button"
                         onClick={() => handleDelete(book)}
                         title="Hapus buku fisik"
-                        className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950"
+                        className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>

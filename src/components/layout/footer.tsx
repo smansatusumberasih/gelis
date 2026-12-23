@@ -15,7 +15,7 @@ export function Footer() {
             href="https://smansasihsmart.online"
             target="_blank"
             rel="noopener noreferrer"
-            className="font-medium text-teal-700 hover:underline"
+            className="font-medium text-teal-700 hover:underline dark:text-teal-400"
           >
             Portal SMANSASIH SMART
           </a>

@@ -487,7 +487,7 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
               <tr>
                 <td
                   colSpan={5}
-                  className="px-4 py-8 text-center text-xs text-slate-500"
+                  className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400"
                 >
                   Memuat daftar anggota...
                 </td>
@@ -496,7 +496,7 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
               <tr>
                 <td
                   colSpan={5}
-                  className="px-4 py-8 text-center text-xs text-slate-500"
+                  className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400"
                 >
                   Belum ada data anggota yang sesuai filter.
                 </td>
@@ -565,7 +565,7 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
                           currentRole !== "admin"
                         }
                         title="Hapus anggota"
-                        className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 disabled:opacity-40 dark:hover:bg-rose-950"
+                        className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 disabled:opacity-40 dark:text-rose-400 dark:hover:bg-rose-950"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
