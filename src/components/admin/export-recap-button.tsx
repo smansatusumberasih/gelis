@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import * as XLSX from "xlsx";
 import { Download, Loader2, Printer } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useToast } from "@/components/providers/toast-provider";
@@ -43,6 +42,7 @@ export function ExportRecapButton({ totalCount }: { totalCount: number }) {
         Status: r.status_verifikasi,
       }));
 
+      const XLSX = await import("xlsx");
       const ws = XLSX.utils.json_to_sheet(formatted);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Rekap Literasi");

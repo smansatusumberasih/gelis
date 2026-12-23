@@ -184,6 +184,7 @@ export function PhysicalCatalogSection() {
                                 fill
                                 unoptimized
                                 loading="lazy"
+                                decoding="async"
                                 className="object-cover"
                               />
                             ) : (

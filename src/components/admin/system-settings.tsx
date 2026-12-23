@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Loader2, Save, Settings } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { setMasterCache } from "@/lib/cache/local-master";
+import { getMasterCache, setMasterCache } from "@/lib/cache/local-master";
 import { useToast } from "@/components/providers/toast-provider";
 import type { InfoSekolah } from "@/types/database";
 
@@ -19,6 +19,20 @@ export function SystemSettings() {
   const [targetSemester, setTargetSemester] = useState(4);
 
   useEffect(() => {
+    let active = true;
+    const cached = getMasterCache<InfoSekolah>("info_sekolah");
+    if (cached) {
+      Promise.resolve().then(() => {
+        if (!active) return;
+        setNamaSekolah(cached.nama_sekolah || "SMA Negeri 1 Sumberasih");
+        setNamaAplikasi(
+          cached.nama_aplikasi || "GELIS (Gerakan Literasi Sekolah)"
+        );
+        setPortalUrl(cached.portal_url || "https://smansasihsmart.online");
+        setTargetSemester(Number(cached.target_baca_semester) || 4);
+      });
+    }
+
     const supabase = createClient();
     supabase
       .from("pengaturan_umum")
@@ -26,6 +40,7 @@ export function SystemSettings() {
       .eq("kunci", "info_sekolah")
       .maybeSingle()
       .then(({ data }) => {
+        if (!active) return;
         const info = data?.nilai as InfoSekolah | undefined;
         if (info) {
           setNamaSekolah(info.nama_sekolah || "SMA Negeri 1 Sumberasih");
@@ -34,9 +49,14 @@ export function SystemSettings() {
           );
           setPortalUrl(info.portal_url || "https://smansasihsmart.online");
           setTargetSemester(Number(info.target_baca_semester) || 4);
+          setMasterCache("info_sekolah", info);
         }
         setLoading(false);
       });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function handleSave(e: React.FormEvent) {

@@ -23,20 +23,10 @@ export default function JurnalPage() {
       const from = (page - 1) * PAGE_SIZE;
       const to = from + PAGE_SIZE - 1;
 
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      let query = supabase
-        .from("jurnal_literasi")
-        .select(
-          "id, user_id, buku_id, judul_resensi, isi_resensi, kutipan_favorit, rating, status_verifikasi, catatan_guru, created_at, profiles:user_id(nama_lengkap, kelas), buku:buku_id(id, judul, penulis, cover_url)",
-          { count: "exact" }
-        )
-        .order("created_at", { ascending: false })
-        .range(from, to);
-
       if (tab === "saya") {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
         if (!user)
           return {
             items: [] as JurnalLiterasi[],
@@ -46,13 +36,62 @@ export default function JurnalPage() {
             likedIds: new Set<string>(),
             userId: null as string | null,
           };
-        query = query.eq("user_id", user.id);
-      } else {
-        query = query.eq("status_verifikasi", "disetujui");
+
+        const { data: rows, count } = await supabase
+          .from("jurnal_literasi")
+          .select(
+            "id, user_id, buku_id, judul_resensi, isi_resensi, kutipan_favorit, rating, status_verifikasi, catatan_guru, created_at, profiles:user_id(nama_lengkap, kelas), buku:buku_id(id, judul, penulis, cover_url)",
+            { count: "exact" }
+          )
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false })
+          .range(from, to);
+
+        const items = (rows as unknown as JurnalLiterasi[]) ?? [];
+        const jurnalIds = items.map((i) => i.id);
+
+        const likeCounts: Record<string, number> = {};
+        const likedIds = new Set<string>();
+
+        if (jurnalIds.length > 0) {
+          const { data: likes } = await supabase
+            .from("jurnal_like")
+            .select("jurnal_id, user_id")
+            .in("jurnal_id", jurnalIds);
+
+          for (const l of likes ?? []) {
+            likeCounts[l.jurnal_id] = (likeCounts[l.jurnal_id] ?? 0) + 1;
+            if (l.user_id === user.id) {
+              likedIds.add(l.jurnal_id);
+            }
+          }
+        }
+
+        return {
+          items,
+          total: count ?? 0,
+          needsAuth: false,
+          likeCounts,
+          likedIds,
+          userId: user.id,
+        };
       }
 
-      const { data: rows, count } = await query;
-      const items = (rows as unknown as JurnalLiterasi[]) ?? [];
+      const [userRes, jurnalRes] = await Promise.all([
+        supabase.auth.getUser(),
+        supabase
+          .from("jurnal_literasi")
+          .select(
+            "id, user_id, buku_id, judul_resensi, isi_resensi, kutipan_favorit, rating, status_verifikasi, catatan_guru, created_at, profiles:user_id(nama_lengkap, kelas), buku:buku_id(id, judul, penulis, cover_url)",
+            { count: "exact" }
+          )
+          .eq("status_verifikasi", "disetujui")
+          .order("created_at", { ascending: false })
+          .range(from, to),
+      ]);
+
+      const user = userRes.data.user;
+      const items = (jurnalRes.data as unknown as JurnalLiterasi[]) ?? [];
       const jurnalIds = items.map((i) => i.id);
 
       const likeCounts: Record<string, number> = {};
@@ -74,7 +113,7 @@ export default function JurnalPage() {
 
       return {
         items,
-        total: count ?? 0,
+        total: jurnalRes.count ?? 0,
         needsAuth: false,
         likeCounts,
         likedIds,

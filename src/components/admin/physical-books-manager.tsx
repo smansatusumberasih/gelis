@@ -3,7 +3,6 @@
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import useSWR from "swr";
-import * as XLSX from "xlsx";
 import {
   AlertTriangle,
   BookCopy,
@@ -278,7 +277,7 @@ export function PhysicalBooksManager({
     onBooksChanged?.();
   }
 
-  function handleDownloadTemplate() {
+  async function handleDownloadTemplate() {
     const sample = [
       {
         kode_inventaris: "INV-001",
@@ -303,6 +302,7 @@ export function PhysicalBooksManager({
         stok: 12,
       },
     ];
+    const XLSX = await import("xlsx");
     const ws = XLSX.utils.json_to_sheet(sample);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Template Buku Fisik");
@@ -314,7 +314,10 @@ export function PhysicalBooksManager({
     if (!file) return;
     setImporting(true);
     try {
-      const buffer = await file.arrayBuffer();
+      const [buffer, XLSX] = await Promise.all([
+        file.arrayBuffer(),
+        import("xlsx"),
+      ]);
       const wb = XLSX.read(buffer, { type: "array" });
       const sheet = wb.Sheets[wb.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet);
@@ -700,6 +703,7 @@ export function PhysicalBooksManager({
                             fill
                             unoptimized
                             loading="lazy"
+                            decoding="async"
                             className="object-cover"
                           />
                         ) : (

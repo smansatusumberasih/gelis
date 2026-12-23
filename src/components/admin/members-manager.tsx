@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import useSWR from "swr";
-import * as XLSX from "xlsx";
 import {
   Download,
   Edit3,
@@ -202,7 +201,10 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
     if (!file) return;
     setImporting(true);
     try {
-      const buffer = await file.arrayBuffer();
+      const [buffer, XLSX] = await Promise.all([
+        file.arrayBuffer(),
+        import("xlsx"),
+      ]);
       const wb = XLSX.read(buffer, { type: "array" });
       const sheet = wb.Sheets[wb.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet);
@@ -267,7 +269,7 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
     }
   }
 
-  function handleDownloadTemplate() {
+  async function handleDownloadTemplate() {
     const sample = [
       {
         nama_lengkap: "Budi Santoso",
@@ -294,6 +296,7 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
         email: "",
       },
     ];
+    const XLSX = await import("xlsx");
     const ws = XLSX.utils.json_to_sheet(sample);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Template Anggota");

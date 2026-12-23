@@ -35,3 +35,21 @@ create index if not exists idx_buku_judul_trgm
 
 create index if not exists idx_buku_penulis_trgm
   on public.buku using gin (penulis gin_trgm_ops);
+
+-- 7. Composite index untuk sirkulasi buku fisik (filter status/peminjam + urut created_at DESC)
+create index if not exists idx_sirkulasi_status_created_at
+  on public.sirkulasi_fisik using btree (status, created_at desc);
+
+create index if not exists idx_sirkulasi_peminjam_created_at
+  on public.sirkulasi_fisik using btree (peminjam_id, created_at desc);
+
+-- 8. Index untuk query like jurnal literasi berdasarkan jurnal_id & user_id
+create index if not exists idx_jurnal_like_jurnal_user
+  on public.jurnal_like using btree (jurnal_id, user_id);
+
+-- 9. (Opsional) Index GIN pg_trgm untuk pencarian katalog buku fisik (ILIKE '%kata%')
+create index if not exists idx_buku_fisik_judul_trgm
+  on public.buku_fisik using gin (judul gin_trgm_ops);
+
+create index if not exists idx_buku_fisik_kode_trgm
+  on public.buku_fisik using gin (kode_inventaris gin_trgm_ops);

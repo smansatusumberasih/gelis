@@ -426,6 +426,8 @@ export default function RakBukukuPage() {
                               alt={item.buku.judul}
                               fill
                               unoptimized
+                              loading="lazy"
+                              decoding="async"
                               className="object-cover"
                             />
                           ) : (
@@ -500,6 +502,8 @@ export default function RakBukukuPage() {
                             alt={item.buku.judul}
                             fill
                             unoptimized
+                            loading="lazy"
+                            decoding="async"
                             className="object-cover"
                           />
                         ) : (

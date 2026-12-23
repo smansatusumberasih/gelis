@@ -31,7 +31,6 @@ import { formatTanggalIndonesia } from "@/lib/utils/pdf-url";
 import { normalizeUserRole } from "@/lib/utils/role";
 import { extractStoragePath } from "@/lib/utils/storage";
 import { useToast } from "@/components/providers/toast-provider";
-import { BookFormModal } from "@/components/admin/book-form-modal";
 import type {
   BukuDetail,
   BukuKatalogItem,
@@ -41,7 +40,13 @@ import type {
   UserRole,
 } from "@/types/database";
 
-// Lazy load komponen grafik, export Excel, anggota & sirkulasi di sisi browser
+// Lazy load modal, grafik, export Excel, anggota & sirkulasi di sisi browser
+const BookFormModal = dynamic(
+  () =>
+    import("@/components/admin/book-form-modal").then((m) => m.BookFormModal),
+  { ssr: false }
+);
+
 const LiteracyStatsChart = dynamic(
   () =>
     import("@/components/admin/literacy-stats-chart").then(
