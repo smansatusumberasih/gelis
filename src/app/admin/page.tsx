@@ -84,6 +84,14 @@ const SystemSettings = dynamic(
   { ssr: false }
 );
 
+const PhysicalBooksManager = dynamic(
+  () =>
+    import("@/components/admin/physical-books-manager").then(
+      (m) => m.PhysicalBooksManager
+    ),
+  { ssr: false }
+);
+
 type AdminTab =
   | "buku"
   | "rekap"
@@ -97,6 +105,9 @@ export default function AdminPage() {
   const [authorized, setAuthorized] = useState<boolean | null>(null);
   const [currentRole, setCurrentRole] = useState<UserRole>("pustakawan");
   const [activeTab, setActiveTab] = useState<AdminTab>("buku");
+  const [bookSubTab, setBookSubTab] = useState<"elektronik" | "cetak">(
+    "elektronik"
+  );
   const [searchInput, setSearchInput] = useState("");
   const debouncedSearch = useDebounce(searchInput, 350);
   const [bookPage, setBookPage] = useState(1);
@@ -447,20 +458,16 @@ export default function AdminPage() {
   }
 
   const isAdmin = currentRole === "admin";
+  const baseTabs = [
+    { id: "buku", label: "Koleksi Buku" },
+    { id: "sirkulasi", label: "Sirkulasi Buku" },
+    { id: "rekap", label: "Moderasi & Rekap" },
+    { id: "analitik", label: "Analitik" },
+    { id: "anggota", label: "Anggota" },
+  ] as const;
   const visibleTabs = isAdmin
-    ? ([
-        { id: "buku", label: "Koleksi Buku" },
-        { id: "rekap", label: "Moderasi & Rekap" },
-        { id: "analitik", label: "Analitik" },
-        { id: "anggota", label: "Anggota" },
-        { id: "sirkulasi", label: "Sirkulasi Fisik" },
-        { id: "pengaturan", label: "Pengaturan Sistem" },
-      ] as const)
-    : ([
-        { id: "buku", label: "Koleksi Buku" },
-        { id: "rekap", label: "Rekap" },
-        { id: "sirkulasi", label: "Sirkulasi Fisik" },
-      ] as const);
+    ? ([...baseTabs, { id: "pengaturan", label: "Pengaturan Sistem" }] as const)
+    : baseTabs;
 
   return (
     <div className="space-y-6">
@@ -472,8 +479,8 @@ export default function AdminPage() {
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             {isAdmin
-              ? "Kontrol penuh sistem, koleksi e-book, moderasi jurnal, anggota, sirkulasi, dan pengaturan."
-              : "Kelola penambahan koleksi buku, sirkulasi peminjaman buku, dan rekap literasi."}
+              ? "Kontrol penuh sistem, koleksi buku, sirkulasi, moderasi jurnal, analitik, anggota, dan pengaturan."
+              : "Kelola koleksi buku, sirkulasi peminjaman buku, moderasi & rekap jurnal, analitik, dan anggota."}
           </p>
         </div>
 
@@ -500,6 +507,35 @@ export default function AdminPage() {
         const bookItems = bookData?.items ?? [];
         return (
         <section className="space-y-4">
+          <div className="inline-flex flex-wrap rounded-xl bg-slate-200/70 p-1 text-xs font-semibold dark:bg-slate-800">
+            <button
+              type="button"
+              onClick={() => setBookSubTab("elektronik")}
+              className={`rounded-lg px-3.5 py-2 ${
+                bookSubTab === "elektronik"
+                  ? "bg-white text-teal-800 shadow-xs dark:bg-slate-900 dark:text-teal-400"
+                  : "text-slate-600 dark:text-slate-300"
+              }`}
+            >
+              Koleksi Buku Elektronik
+            </button>
+            <button
+              type="button"
+              onClick={() => setBookSubTab("cetak")}
+              className={`rounded-lg px-3.5 py-2 ${
+                bookSubTab === "cetak"
+                  ? "bg-white text-teal-800 shadow-xs dark:bg-slate-900 dark:text-teal-400"
+                  : "text-slate-600 dark:text-slate-300"
+              }`}
+            >
+              Koleksi Buku Cetak
+            </button>
+          </div>
+
+          {bookSubTab === "cetak" ? (
+            <PhysicalBooksManager />
+          ) : (
+            <>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative flex-1 max-w-md">
               <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -744,6 +780,8 @@ export default function AdminPage() {
               </button>
             </div>
           )}
+            </>
+          )}
         </section>
         );
       })()}
@@ -884,7 +922,7 @@ export default function AdminPage() {
         </section>
       )}
 
-      {activeTab === "analitik" && isAdmin && (
+      {activeTab === "analitik" && (
         <section className="space-y-5">
           <LiteracyStatsChart
             totalBuku={bookData?.total ?? 0}
@@ -949,11 +987,18 @@ export default function AdminPage() {
         </section>
       )}
 
-      {activeTab === "anggota" && isAdmin && (
+      {activeTab === "anggota" && (
         <MembersManager currentRole={currentRole} />
       )}
 
-      {activeTab === "sirkulasi" && <CirculationManager />}
+      {activeTab === "sirkulasi" && (
+        <CirculationManager
+          onOpenPrintCollection={() => {
+            setActiveTab("buku");
+            setBookSubTab("cetak");
+          }}
+        />
+      )}
 
       {activeTab === "pengaturan" && isAdmin && <SystemSettings />}
 

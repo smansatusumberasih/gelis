@@ -329,7 +329,7 @@ export default function RakBukukuPage() {
                   : "text-slate-600 dark:text-slate-300"
               }`}
             >
-              Pinjaman Fisik ({pinjamanFisik.length})
+              Pinjaman Buku ({pinjamanFisik.length})
             </button>
           </div>
 
@@ -338,14 +338,14 @@ export default function RakBukukuPage() {
               <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center dark:border-slate-700 dark:bg-slate-900">
                 <BookCopy className="mx-auto mb-2 h-8 w-8 text-slate-300" />
                 <p className="text-sm text-slate-600 dark:text-slate-300">
-                  Belum ada catatan peminjaman buku fisik.
+                  Belum ada catatan peminjaman buku.
                 </p>
                 <Link
                   href="/"
                   prefetch={false}
                   className="mt-3 inline-block text-xs font-semibold text-teal-700 hover:underline dark:text-teal-400"
                 >
-                  Cek Stok Buku Fisik di Katalog
+                  Lihat Katalog Buku
                 </Link>
               </div>
             ) : (
@@ -356,6 +356,11 @@ export default function RakBukukuPage() {
                     className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
                   >
                     <div className="min-w-0">
+                      <div className="mb-1 flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                          {item.buku_id ? "Buku Elektronik" : "Buku Cetak"}
+                        </span>
+                      </div>
                       <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                         {item.judul_buku}
                       </h2>

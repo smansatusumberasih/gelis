@@ -26,7 +26,10 @@ async function verifyStaff() {
     .eq("id", user.id)
     .maybeSingle();
 
-  if (!profile || profile.role !== "admin") {
+  if (
+    !profile ||
+    (profile.role !== "admin" && profile.role !== "pustakawan")
+  ) {
     return null;
   }
 

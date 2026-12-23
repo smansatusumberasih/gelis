@@ -391,7 +391,7 @@ export function PhysicalBooksManager({
             className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800"
           >
             <Plus className="h-3.5 w-3.5" />
-            Tambah Buku Fisik
+            Tambah Buku Cetak
           </button>
         </div>
       </div>
@@ -404,7 +404,7 @@ export function PhysicalBooksManager({
           <div className="flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
             <h3 className="flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-slate-100">
               <BookCopy className="h-4 w-4 text-teal-700 dark:text-teal-400" />
-              {editing ? "Edit Buku Fisik" : "Tambah Buku Fisik Baru"}
+              {editing ? "Edit Buku Cetak" : "Tambah Buku Cetak Baru"}
             </h3>
             <button
               type="button"
@@ -504,7 +504,7 @@ export function PhysicalBooksManager({
 
       <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
         <span>
-          Total katalog buku fisik: <strong>{data?.total ?? 0}</strong> judul
+          Total koleksi buku cetak: <strong>{data?.total ?? 0}</strong> judul
         </span>
       </div>
 
@@ -529,7 +529,7 @@ export function PhysicalBooksManager({
             ) : !data?.items.length ? (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-center text-xs text-slate-500">
-                  Belum ada data buku fisik. Tambahkan manual atau impor menggunakan Template Excel.
+                  Belum ada data buku cetak. Tambahkan manual atau impor menggunakan Template Excel.
                 </td>
               </tr>
             ) : (

@@ -5,6 +5,7 @@ import useSWR from "swr";
 import {
   AlertTriangle,
   BookCopy,
+  BookOpen,
   CalendarPlus,
   Check,
   CheckCircle2,
@@ -16,6 +17,8 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
+  fetchBukuCatalog,
+  fetchBukuDetail,
   fetchPhysicalBooksList,
   getAvailablePhysicalStock,
   isMissingBukuFisikError,
@@ -23,10 +26,15 @@ import {
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { useToast } from "@/components/providers/toast-provider";
 import { formatTanggalIndonesia } from "@/lib/utils/pdf-url";
-import { PhysicalBooksManager } from "@/components/admin/physical-books-manager";
-import type { BukuFisik, Profile, SirkulasiFisik, UserRole } from "@/types/database";
+import type {
+  BukuFisik,
+  BukuKatalogItem,
+  Profile,
+  SirkulasiFisik,
+  UserRole,
+} from "@/types/database";
 
-type CirculationSubTab = "sirkulasi" | "buku_fisik";
+type CirculationSubTab = "cetak" | "elektronik";
 
 const ROLE_LABELS: Record<UserRole, string> = {
   siswa: "Siswa",
@@ -52,9 +60,15 @@ function sanitizePostgrestQuery(raw: string): string {
   return raw.replace(/[(),]/g, " ").replace(/[%_]/g, "\\$&").trim();
 }
 
-export function CirculationManager() {
+interface CirculationManagerProps {
+  onOpenPrintCollection?: () => void;
+}
+
+export function CirculationManager({
+  onOpenPrintCollection,
+}: CirculationManagerProps) {
   const { showToast } = useToast();
-  const [subTab, setSubTab] = useState<CirculationSubTab>("sirkulasi");
+  const [subTab, setSubTab] = useState<CirculationSubTab>("cetak");
   const [showForm, setShowForm] = useState(false);
 
   // Picker peminjam (berbasis data pengguna terdaftar)
@@ -63,10 +77,13 @@ export function CirculationManager() {
   const [userRoleFilter, setUserRoleFilter] = useState<string>("semua");
   const [selectedUser, setSelectedUser] = useState<Profile | null>(null);
 
-  // Picker buku fisik (berbasis data master buku_fisik)
+  // Picker buku cetak (public.buku_fisik) & buku elektronik (public.buku)
   const [bookSearch, setBookSearch] = useState("");
   const debouncedBookSearch = useDebounce(bookSearch, 250);
-  const [selectedBook, setSelectedBook] = useState<BukuFisik | null>(null);
+  const [selectedPhysicalBook, setSelectedPhysicalBook] =
+    useState<BukuFisik | null>(null);
+  const [selectedDigitalBook, setSelectedDigitalBook] =
+    useState<BukuKatalogItem | null>(null);
 
   const [catatan, setCatatan] = useState("");
   const [jatuhTempo, setJatuhTempo] = useState(() => {
@@ -75,6 +92,13 @@ export function CirculationManager() {
     return d.toISOString().slice(0, 10);
   });
   const [saving, setSaving] = useState(false);
+  const [inspectedBook, setInspectedBook] = useState<
+    | { type: "cetak"; book: BukuFisik }
+    | { type: "elektronik"; book: BukuKatalogItem }
+    | { type: "missing"; judul: string }
+    | null
+  >(null);
+  const [loadingInspect, setLoadingInspect] = useState(false);
 
   const { data, isLoading, mutate } = useSWR(
     "admin-sirkulasi",
@@ -86,7 +110,7 @@ export function CirculationManager() {
           "id, buku_id, buku_fisik_id, judul_buku, peminjam_id, nama_peminjam, kelas_peminjam, tanggal_pinjam, tanggal_jatuh_tempo, tanggal_kembali, perpanjangan_ke, status, catatan, created_at"
         )
         .order("created_at", { ascending: false })
-        .limit(100);
+        .limit(200);
       if (error && isMissingBukuFisikError(error)) {
         const fallback = await supabase
           .from("sirkulasi_fisik")
@@ -94,7 +118,7 @@ export function CirculationManager() {
             "id, buku_id, judul_buku, peminjam_id, nama_peminjam, kelas_peminjam, tanggal_pinjam, tanggal_jatuh_tempo, tanggal_kembali, perpanjangan_ke, status, catatan, created_at"
           )
           .order("created_at", { ascending: false })
-          .limit(100);
+          .limit(200);
         if (fallback.error) throw fallback.error;
         return (fallback.data as SirkulasiFisik[]) ?? [];
       }
@@ -106,7 +130,7 @@ export function CirculationManager() {
 
   // Daftar pilihan peminjam dari tabel profiles
   const { data: userOptions, isLoading: loadingUsers } = useSWR(
-    showForm && subTab === "sirkulasi"
+    showForm
       ? ["sirkulasi-user-options", debouncedUserSearch, userRoleFilter]
       : null,
     async () => {
@@ -139,15 +163,15 @@ export function CirculationManager() {
     { revalidateOnFocus: false, revalidateOnReconnect: false }
   );
 
-  // Daftar pilihan buku fisik dari tabel buku_fisik
+  // Daftar pilihan buku cetak dari tabel buku_fisik
   const {
-    data: bookOptions,
-    isLoading: loadingBooks,
-    error: bookOptionsError,
-    mutate: mutateBookOptions,
+    data: physicalBookOptions,
+    isLoading: loadingPhysicalBooks,
+    error: physicalBookOptionsError,
+    mutate: mutatePhysicalBookOptions,
   } = useSWR(
-    showForm && subTab === "sirkulasi"
-      ? ["sirkulasi-book-options", debouncedBookSearch]
+    showForm && subTab === "cetak"
+      ? ["sirkulasi-physical-book-options", debouncedBookSearch]
       : null,
     async () => {
       const supabase = createClient();
@@ -161,26 +185,102 @@ export function CirculationManager() {
     { revalidateOnFocus: false, revalidateOnReconnect: false }
   );
 
+  // Daftar pilihan buku elektronik dari tabel buku
+  const { data: digitalBookOptions, isLoading: loadingDigitalBooks } = useSWR(
+    showForm && subTab === "elektronik"
+      ? ["sirkulasi-digital-book-options", debouncedBookSearch]
+      : null,
+    async () => {
+      const supabase = createClient();
+      const res = await fetchBukuCatalog(supabase, {
+        page: 1,
+        search: debouncedBookSearch,
+      });
+      return res.items;
+    },
+    { revalidateOnFocus: false, revalidateOnReconnect: false }
+  );
+
+  function switchSubTab(next: CirculationSubTab) {
+    setSubTab(next);
+    setBookSearch("");
+    setSelectedPhysicalBook(null);
+    setSelectedDigitalBook(null);
+    setInspectedBook(null);
+  }
+
+  async function handleInspectLoanBook(item: SirkulasiFisik) {
+    setLoadingInspect(true);
+    try {
+      const supabase = createClient();
+      if (item.buku_id) {
+        const book = await fetchBukuDetail(supabase, item.buku_id);
+        if (book) {
+          setInspectedBook({ type: "elektronik", book });
+        } else {
+          setInspectedBook({ type: "missing", judul: item.judul_buku });
+        }
+        return;
+      }
+
+      const res = await fetchPhysicalBooksList(supabase, {
+        page: 1,
+        pageSize: 10,
+        search: item.judul_buku,
+      });
+      const matched =
+        (item.buku_fisik_id
+          ? res.items.find((b) => b.id === item.buku_fisik_id)
+          : undefined) ??
+        res.items.find(
+          (b) => b.judul.toLowerCase() === item.judul_buku.toLowerCase()
+        ) ??
+        res.items[0];
+
+      if (matched) {
+        setInspectedBook({ type: "cetak", book: matched });
+      } else {
+        setInspectedBook({ type: "missing", judul: item.judul_buku });
+      }
+    } catch {
+      showToast("Gagal memeriksa ketersediaan buku.", "error");
+    } finally {
+      setLoadingInspect(false);
+    }
+  }
+
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedUser) {
       showToast("Pilih peminjam dari daftar pengguna terdaftar.", "error");
       return;
     }
-    if (!selectedBook) {
-      showToast("Pilih judul buku dari daftar data buku fisik.", "error");
-      return;
-    }
-    if (getAvailablePhysicalStock(selectedBook) <= 0) {
-      showToast("Stok buku fisik ini sedang habis (0 tersedia).", "error");
-      return;
+
+    const isDigital = subTab === "elektronik";
+    if (isDigital) {
+      if (!selectedDigitalBook) {
+        showToast("Pilih judul dari daftar buku elektronik.", "error");
+        return;
+      }
+    } else {
+      if (!selectedPhysicalBook) {
+        showToast("Pilih judul dari daftar buku cetak.", "error");
+        return;
+      }
+      if (getAvailablePhysicalStock(selectedPhysicalBook) <= 0) {
+        showToast("Stok buku cetak ini sedang habis (0 tersedia).", "error");
+        return;
+      }
     }
 
     setSaving(true);
     try {
       const supabase = createClient();
       const basePayload = {
-        judul_buku: selectedBook.judul,
+        judul_buku: isDigital
+          ? selectedDigitalBook!.judul
+          : selectedPhysicalBook!.judul,
+        buku_id: isDigital ? selectedDigitalBook!.id : null,
         peminjam_id: selectedUser.id,
         nama_peminjam: selectedUser.nama_lengkap,
         kelas_peminjam: deriveBorrowerLabel(selectedUser),
@@ -190,7 +290,7 @@ export function CirculationManager() {
 
       let { error } = await supabase.from("sirkulasi_fisik").insert({
         ...basePayload,
-        buku_fisik_id: selectedBook.id,
+        buku_fisik_id: isDigital ? null : selectedPhysicalBook!.id,
       });
 
       if (error && isMissingBukuFisikError(error)) {
@@ -198,14 +298,20 @@ export function CirculationManager() {
       }
 
       if (error) throw error;
-      showToast("Peminjaman buku fisik dicatat.", "success");
+      showToast(
+        isDigital
+          ? "Peminjaman buku elektronik dicatat."
+          : "Peminjaman buku cetak dicatat.",
+        "success"
+      );
       setSelectedUser(null);
-      setSelectedBook(null);
+      setSelectedPhysicalBook(null);
+      setSelectedDigitalBook(null);
       setUserSearch("");
       setBookSearch("");
       setCatatan("");
       setShowForm(false);
-      await Promise.all([mutate(), mutateBookOptions()]);
+      await Promise.all([mutate(), mutatePhysicalBookOptions()]);
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : "Gagal mencatat peminjaman.",
@@ -249,7 +355,7 @@ export function CirculationManager() {
       return;
     }
     showToast("Buku ditandai sudah kembali.", "success");
-    await Promise.all([mutate(), mutateBookOptions()]);
+    await Promise.all([mutate(), mutatePhysicalBookOptions()]);
   }
 
   async function handleDelete(id: string) {
@@ -263,431 +369,764 @@ export function CirculationManager() {
       showToast("Gagal menghapus catatan.", "error");
       return;
     }
-    await Promise.all([mutate(), mutateBookOptions()]);
+    await Promise.all([mutate(), mutatePhysicalBookOptions()]);
   }
 
-  const missingPhysicalTable = bookOptionsError
-    ? isMissingBukuFisikError(bookOptionsError)
+  const missingPhysicalTable = physicalBookOptionsError
+    ? isMissingBukuFisikError(physicalBookOptionsError)
     : false;
+
+  const allLoans = data ?? [];
+  const printLoans = allLoans.filter((item) => !item.buku_id);
+  const digitalLoans = allLoans.filter((item) => Boolean(item.buku_id));
+  const displayedLoans = subTab === "elektronik" ? digitalLoans : printLoans;
+  const isDigitalMode = subTab === "elektronik";
+
+  const selectedPhysicalAvailable = selectedPhysicalBook
+    ? getAvailablePhysicalStock(selectedPhysicalBook)
+    : 0;
+  const selectedPhysicalBorrowed = selectedPhysicalBook
+    ? selectedPhysicalBook.dipinjam ?? 0
+    : 0;
+  const canBorrowSelectedBook = isDigitalMode
+    ? Boolean(selectedDigitalBook)
+    : Boolean(selectedPhysicalBook) && selectedPhysicalAvailable > 0;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex rounded-xl bg-slate-200/70 p-1 text-xs font-semibold dark:bg-slate-800">
+        <div className="inline-flex flex-wrap rounded-xl bg-slate-200/70 p-1 text-xs font-semibold dark:bg-slate-800">
           <button
             type="button"
-            onClick={() => setSubTab("sirkulasi")}
-            className={`rounded-lg px-3 py-1.5 ${
-              subTab === "sirkulasi"
+            onClick={() => switchSubTab("cetak")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 ${
+              subTab === "cetak"
                 ? "bg-white text-teal-800 shadow-xs dark:bg-slate-900 dark:text-teal-400"
                 : "text-slate-600 dark:text-slate-300"
             }`}
           >
-            Sirkulasi Peminjaman
+            <BookCopy className="h-3.5 w-3.5" />
+            Buku Cetak ({printLoans.length})
           </button>
           <button
             type="button"
-            onClick={() => setSubTab("buku_fisik")}
-            className={`rounded-lg px-3 py-1.5 ${
-              subTab === "buku_fisik"
+            onClick={() => switchSubTab("elektronik")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 ${
+              subTab === "elektronik"
                 ? "bg-white text-teal-800 shadow-xs dark:bg-slate-900 dark:text-teal-400"
                 : "text-slate-600 dark:text-slate-300"
             }`}
           >
-            Data Buku Fisik
+            <BookOpen className="h-3.5 w-3.5" />
+            Buku Elektronik ({digitalLoans.length})
           </button>
         </div>
 
-        {subTab === "sirkulasi" && (
-          <button
-            type="button"
-            onClick={() => setShowForm((s) => !s)}
-            className="inline-flex items-center gap-1.5 self-start rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800 sm:self-auto"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {showForm ? "Tutup Form" : "Catat Peminjaman"}
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => setShowForm((s) => !s)}
+          className="inline-flex items-center gap-1.5 self-start rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-800 sm:self-auto"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          {showForm
+            ? "Tutup Form"
+            : isDigitalMode
+              ? "Catat Pinjam Buku Elektronik"
+              : "Catat Pinjam Buku Cetak"}
+        </button>
       </div>
 
-      {subTab === "buku_fisik" ? (
-        <PhysicalBooksManager onBooksChanged={() => mutateBookOptions()} />
-      ) : (
-        <>
-          {showForm && (
-            <form
-              onSubmit={handleCreate}
-              className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
-            >
-              {missingPhysicalTable && (
-                <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                  <div>
-                    Tabel <code>buku_fisik</code> belum tersedia di Supabase.
-                    Jalankan <code>supabase/upgrade_buku_fisik.sql</code> pada
-                    SQL Editor Supabase terlebih dahulu.
-                  </div>
-                </div>
-              )}
+      {showForm && (
+        <form
+          onSubmit={handleCreate}
+          className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+        >
+          {!isDigitalMode && missingPhysicalTable && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+              <div>
+                Tabel <code>buku_fisik</code> belum tersedia di Supabase.
+                Jalankan <code>supabase/upgrade_buku_fisik.sql</code> pada SQL
+                Editor Supabase terlebih dahulu.
+              </div>
+            </div>
+          )}
 
-              <div className="grid gap-4 lg:grid-cols-2">
-                {/* Pilihan Peminjam dari Data Pengguna */}
-                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
-                  <div className="flex items-center justify-between">
-                    <label className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
-                      <UserCheck className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" />
-                      Pilih Peminjam (Pengguna Terdaftar) *
-                    </label>
-                    {selectedUser && (
-                      <button
-                        type="button"
-                        onClick={() => setSelectedUser(null)}
-                        className="text-[11px] font-semibold text-teal-700 hover:underline dark:text-teal-400"
-                      >
-                        Ganti Peminjam
-                      </button>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {/* Pilihan Peminjam dari Data Pengguna */}
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
+                  <UserCheck className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" />
+                  Pilih Peminjam (Pengguna Terdaftar) *
+                </label>
+                {selectedUser && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedUser(null)}
+                    className="text-[11px] font-semibold text-teal-700 hover:underline dark:text-teal-400"
+                  >
+                    Ganti Peminjam
+                  </button>
+                )}
+              </div>
+
+              {selectedUser ? (
+                <div className="flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50/80 px-3 py-2.5 dark:border-teal-800 dark:bg-teal-950/50">
+                  <div>
+                    <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                      {selectedUser.nama_lengkap}
+                    </p>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                      {deriveBorrowerLabel(selectedUser)}
+                      {selectedUser.nis_nip
+                        ? ` • NIS/NIP: ${selectedUser.nis_nip}`
+                        : ""}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedUser(null)}
+                    title="Hapus pilihan"
+                    className="rounded-lg p-1 text-slate-500 hover:bg-white dark:hover:bg-slate-800"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <div className="relative flex-1">
+                      <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="search"
+                        value={userSearch}
+                        onChange={(e) => setUserSearch(e.target.value)}
+                        placeholder="Cari nama, NIS/NIP, peran, atau kelas..."
+                        className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pr-3 pl-8 text-xs focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      />
+                    </div>
+                    <select
+                      value={userRoleFilter}
+                      onChange={(e) => setUserRoleFilter(e.target.value)}
+                      aria-label="Filter peran atau jabatan peminjam"
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    >
+                      <option value="semua">Semua Peran/Jabatan</option>
+                      <option value="siswa">Siswa</option>
+                      <option value="guru">Guru</option>
+                      <option value="kepala_sekolah">Kepala Sekolah</option>
+                      <option value="pustakawan">Pustakawan</option>
+                      <option value="admin">Admin</option>
+                    </select>
+                  </div>
+
+                  <div className="max-h-44 overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:divide-slate-800">
+                    {loadingUsers ? (
+                      <p className="p-3 text-center text-[11px] text-slate-500">
+                        Memuat daftar pengguna...
+                      </p>
+                    ) : !userOptions?.length ? (
+                      <p className="p-3 text-center text-[11px] text-slate-500">
+                        Pengguna tidak ditemukan. Ubah kata kunci atau filter
+                        peran.
+                      </p>
+                    ) : (
+                      userOptions.map((u) => (
+                        <button
+                          key={u.id}
+                          type="button"
+                          onClick={() => setSelectedUser(u)}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-teal-50/70 dark:hover:bg-slate-800"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+                              {u.nama_lengkap}
+                            </p>
+                            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                              {u.nis_nip
+                                ? `NIS/NIP: ${u.nis_nip}`
+                                : "Tanpa NIS/NIP"}
+                            </p>
+                          </div>
+                          <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            {deriveBorrowerLabel(u)}
+                          </span>
+                        </button>
+                      ))
                     )}
                   </div>
+                </>
+              )}
+            </div>
 
-                  {selectedUser ? (
-                    <div className="flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50/80 px-3 py-2.5 dark:border-teal-800 dark:bg-teal-950/50">
-                      <div>
-                        <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                          {selectedUser.nama_lengkap}
-                        </p>
-                        <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                          {deriveBorrowerLabel(selectedUser)}
-                          {selectedUser.nis_nip
-                            ? ` • NIS/NIP: ${selectedUser.nis_nip}`
-                            : ""}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedUser(null)}
-                        title="Hapus pilihan"
-                        className="rounded-lg p-1 text-slate-500 hover:bg-white dark:hover:bg-slate-800"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    </div>
+            {/* Pilihan Judul Buku & Detail Ketersediaan */}
+            <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+              <div className="flex items-center justify-between gap-2">
+                <label className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
+                  {isDigitalMode ? (
+                    <BookOpen className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" />
                   ) : (
-                    <>
-                      <div className="flex flex-col gap-2 sm:flex-row">
-                        <div className="relative flex-1">
-                          <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                          <input
-                            type="search"
-                            value={userSearch}
-                            onChange={(e) => setUserSearch(e.target.value)}
-                            placeholder="Cari nama, NIS/NIP, peran, atau kelas..."
-                            className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pr-3 pl-8 text-xs focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                          />
-                        </div>
-                        <select
-                          value={userRoleFilter}
-                          onChange={(e) => setUserRoleFilter(e.target.value)}
-                          aria-label="Filter peran atau jabatan peminjam"
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                        >
-                          <option value="semua">Semua Peran/Jabatan</option>
-                          <option value="siswa">Siswa</option>
-                          <option value="guru">Guru</option>
-                          <option value="kepala_sekolah">Kepala Sekolah</option>
-                          <option value="pustakawan">Pustakawan</option>
-                          <option value="admin">Admin</option>
-                        </select>
-                      </div>
-
-                      <div className="max-h-44 overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:divide-slate-800">
-                        {loadingUsers ? (
-                          <p className="p-3 text-center text-[11px] text-slate-500">
-                            Memuat daftar pengguna...
-                          </p>
-                        ) : !userOptions?.length ? (
-                          <p className="p-3 text-center text-[11px] text-slate-500">
-                            Pengguna tidak ditemukan. Ubah kata kunci atau filter peran.
-                          </p>
-                        ) : (
-                          userOptions.map((u) => (
-                            <button
-                              key={u.id}
-                              type="button"
-                              onClick={() => setSelectedUser(u)}
-                              className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-teal-50/70 dark:hover:bg-slate-800"
-                            >
-                              <div className="min-w-0">
-                                <p className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
-                                  {u.nama_lengkap}
-                                </p>
-                                <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                                  {u.nis_nip ? `NIS/NIP: ${u.nis_nip}` : "Tanpa NIS/NIP"}
-                                </p>
-                              </div>
-                              <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                {deriveBorrowerLabel(u)}
-                              </span>
-                            </button>
-                          ))
-                        )}
-                      </div>
-                    </>
+                    <BookCopy className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" />
                   )}
-                </div>
+                  {isDigitalMode
+                    ? "Pilih Buku Elektronik *"
+                    : "Pilih Buku Cetak *"}
+                </label>
+                {!isDigitalMode && onOpenPrintCollection && (
+                  <button
+                    type="button"
+                    onClick={onOpenPrintCollection}
+                    className="text-[11px] font-semibold text-teal-700 hover:underline dark:text-teal-400"
+                  >
+                    + Kelola Koleksi Buku Cetak
+                  </button>
+                )}
+              </div>
 
-                {/* Pilihan Judul Buku Fisik dari Data Buku Fisik */}
-                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
-                  <div className="flex items-center justify-between gap-2">
-                    <label className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
-                      <BookCopy className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" />
-                      Pilih Buku Fisik *
-                    </label>
+              {isDigitalMode && selectedDigitalBook ? (
+                <div className="space-y-2 rounded-xl border border-teal-200 bg-teal-50/80 p-3 dark:border-teal-800 dark:bg-teal-950/50">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                        {selectedDigitalBook.judul}
+                      </p>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                        {selectedDigitalBook.penulis}
+                        {selectedDigitalBook.kategori
+                          ? ` • ${selectedDigitalBook.kategori.nama}`
+                          : ""}
+                        {` • ${selectedDigitalBook.kelas_target}`}
+                      </p>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => setSubTab("buku_fisik")}
-                      className="text-[11px] font-semibold text-teal-700 hover:underline dark:text-teal-400"
+                      onClick={() => setSelectedDigitalBook(null)}
+                      title="Ganti buku"
+                      className="rounded-lg p-1 text-slate-500 hover:bg-white dark:hover:bg-slate-800"
                     >
-                      + Tambah / Impor Buku Fisik
+                      <X className="h-4 w-4" />
                     </button>
                   </div>
 
-                  {selectedBook ? (
-                    <div className="flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50/80 px-3 py-2.5 dark:border-teal-800 dark:bg-teal-950/50">
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-bold text-slate-900 dark:text-slate-100">
-                          {selectedBook.judul}
-                        </p>
-                        <p className="truncate text-[11px] text-slate-600 dark:text-slate-300">
-                          {selectedBook.kode_inventaris
-                            ? `${selectedBook.kode_inventaris} • `
-                            : ""}
-                          {selectedBook.penulis || "Tanpa penulis"}
-                          {selectedBook.rak ? ` • ${selectedBook.rak}` : ""} •
-                          Tersedia: {getAvailablePhysicalStock(selectedBook)} /{" "}
-                          {selectedBook.stok} eks
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedBook(null)}
-                        title="Ganti buku"
-                        className="rounded-lg p-1 text-slate-500 hover:bg-white dark:hover:bg-slate-800"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="relative">
-                        <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                        <input
-                          type="search"
-                          value={bookSearch}
-                          onChange={(e) => setBookSearch(e.target.value)}
-                          placeholder="Cari judul, kode inventaris, penulis, atau rak..."
-                          className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pr-3 pl-8 text-xs focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                        />
-                      </div>
-
-                      <div className="max-h-44 overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:divide-slate-800">
-                        {loadingBooks ? (
-                          <p className="p-3 text-center text-[11px] text-slate-500">
-                            Memuat daftar buku fisik...
-                          </p>
-                        ) : !bookOptions?.length ? (
-                          <div className="p-3 text-center text-[11px] text-slate-500">
-                            <p>Belum ada data buku fisik yang cocok.</p>
-                            <button
-                              type="button"
-                              onClick={() => setSubTab("buku_fisik")}
-                              className="mt-1 font-semibold text-teal-700 hover:underline dark:text-teal-400"
-                            >
-                              Buka Data Buku Fisik untuk menambah atau impor template
-                            </button>
-                          </div>
-                        ) : (
-                          bookOptions.map((b) => {
-                            const available = getAvailablePhysicalStock(b);
-                            const outOfStock = available <= 0;
-                            return (
-                              <button
-                                key={b.id}
-                                type="button"
-                                disabled={outOfStock}
-                                onClick={() => setSelectedBook(b)}
-                                className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-teal-50/70 disabled:cursor-not-allowed disabled:opacity-55 dark:hover:bg-slate-800"
-                              >
-                                <div className="min-w-0">
-                                  <p className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
-                                    {b.judul}
-                                  </p>
-                                  <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                                    {b.kode_inventaris ? `${b.kode_inventaris} • ` : ""}
-                                    {b.penulis || "-"}
-                                    {b.rak ? ` • ${b.rak}` : ""}
-                                  </p>
-                                </div>
-                                <span
-                                  className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                    outOfStock
-                                      ? "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
-                                      : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                                  }`}
-                                >
-                                  {outOfStock
-                                    ? `Habis (0/${b.stok})`
-                                    : `Tersedia ${available}/${b.stok}`}
-                                </span>
-                              </button>
-                            );
-                          })
-                        )}
-                      </div>
-                    </>
-                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/80 px-2.5 py-2 text-[11px] dark:bg-slate-900/70">
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                      Status: Tersedia & Siap Dipinjam
+                    </span>
+                    <span className="text-slate-600 dark:text-slate-300">
+                      Format: Buku Elektronik (Tanpa Batas Eksemplar)
+                    </span>
+                  </div>
                 </div>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-[180px_1fr_auto] sm:items-end">
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Jatuh Tempo *
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={jatuhTempo}
-                    onChange={(e) => setJatuhTempo(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Catatan (Opsional)
-                  </label>
-                  <input
-                    type="text"
-                    value={catatan}
-                    onChange={(e) => setCatatan(e.target.value)}
-                    placeholder="Kondisi buku atau keterangan tambahan..."
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={saving || !selectedUser || !selectedBook}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-5 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+              ) : !isDigitalMode && selectedPhysicalBook ? (
+                <div
+                  className={`space-y-2.5 rounded-xl border p-3 ${
+                    selectedPhysicalAvailable > 0
+                      ? "border-teal-200 bg-teal-50/80 dark:border-teal-800 dark:bg-teal-950/50"
+                      : "border-rose-200 bg-rose-50/80 dark:border-rose-800 dark:bg-rose-950/40"
+                  }`}
                 >
-                  <Check className="h-3.5 w-3.5" />
-                  {saving ? "Menyimpan..." : "Simpan Peminjaman"}
-                </button>
-              </div>
-            </form>
-          )}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                        {selectedPhysicalBook.judul}
+                      </p>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                        {selectedPhysicalBook.kode_inventaris
+                          ? `${selectedPhysicalBook.kode_inventaris} • `
+                          : ""}
+                        {selectedPhysicalBook.penulis || "Tanpa penulis"}
+                        {selectedPhysicalBook.rak
+                          ? ` • ${selectedPhysicalBook.rak}`
+                          : ""}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPhysicalBook(null)}
+                      title="Ganti buku"
+                      className="rounded-lg p-1 text-slate-500 hover:bg-white dark:hover:bg-slate-800"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
-                <tr>
-                  <th className="px-4 py-3">Judul Buku</th>
-                  <th className="px-4 py-3">Peminjam</th>
-                  <th className="px-4 py-3">Jatuh Tempo</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {isLoading ? (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-xs text-slate-500">
-                      Memuat data sirkulasi...
-                    </td>
-                  </tr>
-                ) : !data?.length ? (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-xs text-slate-500">
-                      Belum ada catatan peminjaman buku fisik.
-                    </td>
-                  </tr>
-                ) : (
-                  data.map((item) => (
-                    <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                      <td className="px-4 py-3">
-                        <p className="font-semibold text-slate-900 dark:text-slate-100">
-                          {item.judul_buku}
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-lg bg-white/85 px-2 py-1.5 dark:bg-slate-900/70">
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                        Total Stok
+                      </p>
+                      <p className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                        {selectedPhysicalBook.stok} eks
+                      </p>
+                    </div>
+                    <div className="rounded-lg bg-white/85 px-2 py-1.5 dark:bg-slate-900/70">
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                        Dipinjam
+                      </p>
+                      <p className="text-xs font-bold text-amber-700 dark:text-amber-400">
+                        {selectedPhysicalBorrowed} eks
+                      </p>
+                    </div>
+                    <div className="rounded-lg bg-white/85 px-2 py-1.5 dark:bg-slate-900/70">
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                        Bisa Dipinjam
+                      </p>
+                      <p
+                        className={`text-xs font-bold ${
+                          selectedPhysicalAvailable > 0
+                            ? "text-emerald-700 dark:text-emerald-400"
+                            : "text-rose-700 dark:text-rose-400"
+                        }`}
+                      >
+                        {selectedPhysicalAvailable} eks
+                      </p>
+                    </div>
+                  </div>
+
+                  <p
+                    className={`text-[11px] font-semibold ${
+                      selectedPhysicalAvailable > 0
+                        ? "text-emerald-800 dark:text-emerald-300"
+                        : "text-rose-700 dark:text-rose-300"
+                    }`}
+                  >
+                    {selectedPhysicalAvailable > 0
+                      ? `Tersedia ${selectedPhysicalAvailable} eksemplar dan dapat langsung dipinjam.`
+                      : "Stok tersedia 0 eksemplar — belum dapat dipinjam sebelum ada pengembalian."}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="search"
+                      value={bookSearch}
+                      onChange={(e) => setBookSearch(e.target.value)}
+                      placeholder={
+                        isDigitalMode
+                          ? "Cari judul atau penulis buku elektronik..."
+                          : "Cari judul, kode inventaris, penulis, atau rak..."
+                      }
+                      className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pr-3 pl-8 text-xs focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    />
+                  </div>
+
+                  <div className="max-h-44 overflow-y-auto rounded-lg border border-slate-200 bg-white divide-y divide-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:divide-slate-800">
+                    {isDigitalMode ? (
+                      loadingDigitalBooks ? (
+                        <p className="p-3 text-center text-[11px] text-slate-500">
+                          Memuat daftar buku elektronik...
                         </p>
-                        {item.catatan && (
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {item.catatan}
-                          </p>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                          {item.nama_peminjam}
+                      ) : !digitalBookOptions?.length ? (
+                        <p className="p-3 text-center text-[11px] text-slate-500">
+                          Buku elektronik tidak ditemukan.
                         </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {item.kelas_peminjam || "-"}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
-                        {formatTanggalIndonesia(item.tanggal_jatuh_tempo)}
-                        {item.perpanjangan_ke > 0 && (
-                          <span className="ml-1 text-[10px] text-teal-700 dark:text-teal-400">
-                            (Perpanjang {item.perpanjangan_ke}x)
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                            item.status === "kembali"
-                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                              : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                          }`}
-                        >
-                          {item.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1">
-                          {item.status !== "kembali" && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => handleExtend(item)}
-                                title="Perpanjang 7 hari"
-                                className="rounded-lg p-1.5 text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-950"
-                              >
-                                <CalendarPlus className="h-4 w-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleReturn(item.id)}
-                                title="Tandai kembali"
-                                className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950"
-                              >
-                                <CheckCircle2 className="h-4 w-4" />
-                              </button>
-                            </>
-                          )}
+                      ) : (
+                        digitalBookOptions.map((b) => (
+                          <button
+                            key={b.id}
+                            type="button"
+                            onClick={() => setSelectedDigitalBook(b)}
+                            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-teal-50/70 dark:hover:bg-slate-800"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+                                {b.judul}
+                              </p>
+                              <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                                {b.penulis}
+                                {b.kategori ? ` • ${b.kategori.nama}` : ""}
+                              </p>
+                            </div>
+                            <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                              Tersedia
+                            </span>
+                          </button>
+                        ))
+                      )
+                    ) : loadingPhysicalBooks ? (
+                      <p className="p-3 text-center text-[11px] text-slate-500">
+                        Memuat daftar buku cetak...
+                      </p>
+                    ) : !physicalBookOptions?.length ? (
+                      <div className="p-3 text-center text-[11px] text-slate-500">
+                        <p>Belum ada data buku cetak yang cocok.</p>
+                        {onOpenPrintCollection && (
                           <button
                             type="button"
-                            onClick={() => handleDelete(item.id)}
-                            title="Hapus catatan"
-                            className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950"
+                            onClick={onOpenPrintCollection}
+                            className="mt-1 font-semibold text-teal-700 hover:underline dark:text-teal-400"
                           >
-                            <Trash2 className="h-4 w-4" />
+                            Buka Koleksi Buku Cetak untuk menambah atau impor
+                            template
                           </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                        )}
+                      </div>
+                    ) : (
+                      physicalBookOptions.map((b) => {
+                        const available = getAvailablePhysicalStock(b);
+                        const outOfStock = available <= 0;
+                        return (
+                          <button
+                            key={b.id}
+                            type="button"
+                            onClick={() => setSelectedPhysicalBook(b)}
+                            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-teal-50/70 dark:hover:bg-slate-800"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+                                {b.judul}
+                              </p>
+                              <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                                {b.kode_inventaris
+                                  ? `${b.kode_inventaris} • `
+                                  : ""}
+                                {b.penulis || "-"}
+                                {b.rak ? ` • ${b.rak}` : ""}
+                              </p>
+                            </div>
+                            <span
+                              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                outOfStock
+                                  ? "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
+                                  : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                              }`}
+                            >
+                              {outOfStock
+                                ? `Habis (0/${b.stok})`
+                                : `Tersedia ${available}/${b.stok}`}
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
-        </>
+
+          <div className="grid gap-3 sm:grid-cols-[180px_1fr_auto] sm:items-end">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Jatuh Tempo *
+              </label>
+              <input
+                type="date"
+                required
+                value={jatuhTempo}
+                onChange={(e) => setJatuhTempo(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Catatan (Opsional)
+              </label>
+              <input
+                type="text"
+                value={catatan}
+                onChange={(e) => setCatatan(e.target.value)}
+                placeholder="Keterangan tambahan peminjaman..."
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={saving || !selectedUser || !canBorrowSelectedBook}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-5 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+            >
+              <Check className="h-3.5 w-3.5" />
+              {saving ? "Menyimpan..." : "Simpan Peminjaman"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
+            <tr>
+              <th className="px-4 py-3">
+                {isDigitalMode ? "Judul Buku Elektronik" : "Judul Buku Cetak"}
+              </th>
+              <th className="px-4 py-3">Peminjam</th>
+              <th className="px-4 py-3">Jatuh Tempo</th>
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3 text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {isLoading ? (
+              <tr>
+                <td
+                  colSpan={5}
+                  className="px-4 py-8 text-center text-xs text-slate-500"
+                >
+                  Memuat data sirkulasi...
+                </td>
+              </tr>
+            ) : !displayedLoans.length ? (
+              <tr>
+                <td
+                  colSpan={5}
+                  className="px-4 py-8 text-center text-xs text-slate-500"
+                >
+                  {isDigitalMode
+                    ? "Belum ada catatan peminjaman buku elektronik."
+                    : "Belum ada catatan peminjaman buku cetak."}
+                </td>
+              </tr>
+            ) : (
+              displayedLoans.map((item) => (
+                <tr
+                  key={item.id}
+                  className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                >
+                  <td className="px-4 py-3">
+                    <button
+                      type="button"
+                      onClick={() => handleInspectLoanBook(item)}
+                      disabled={loadingInspect}
+                      title="Klik untuk melihat ketersediaan & jumlah buku"
+                      className="text-left font-semibold text-slate-900 hover:text-teal-700 hover:underline disabled:opacity-60 dark:text-slate-100 dark:hover:text-teal-400"
+                    >
+                      {item.judul_buku}
+                    </button>
+                    {item.catatan && (
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {item.catatan}
+                      </p>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                      {item.nama_peminjam}
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {item.kelas_peminjam || "-"}
+                    </p>
+                  </td>
+                  <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
+                    {formatTanggalIndonesia(item.tanggal_jatuh_tempo)}
+                    {item.perpanjangan_ke > 0 && (
+                      <span className="ml-1 text-[10px] text-teal-700 dark:text-teal-400">
+                        (Perpanjang {item.perpanjangan_ke}x)
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        item.status === "kembali"
+                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                          : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                      }`}
+                    >
+                      {item.status}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <div className="inline-flex items-center gap-1">
+                      {item.status !== "kembali" && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleExtend(item)}
+                            title="Perpanjang 7 hari"
+                            className="rounded-lg p-1.5 text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-950"
+                          >
+                            <CalendarPlus className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleReturn(item.id)}
+                            title="Tandai kembali"
+                            className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950"
+                          >
+                            <CheckCircle2 className="h-4 w-4" />
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(item.id)}
+                        title="Hapus catatan"
+                        className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {inspectedBook && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md space-y-4 rounded-3xl bg-white p-5 shadow-xl dark:border dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  Ketersediaan Buku
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Informasi stok dan status peminjaman saat ini
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInspectedBook(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {inspectedBook.type === "missing" ? (
+              <div className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
+                <p className="font-semibold text-slate-900 dark:text-slate-100">
+                  {inspectedBook.judul}
+                </p>
+                <p>
+                  Data master buku ini belum terhubung ke Koleksi Buku Cetak
+                  atau Koleksi Buku Elektronik.
+                </p>
+              </div>
+            ) : inspectedBook.type === "elektronik" ? (
+              <div className="space-y-3">
+                <div>
+                  <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                    {inspectedBook.book.judul}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {inspectedBook.book.penulis} •{" "}
+                    {inspectedBook.book.kelas_target}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+                  <strong>Status:</strong> Tersedia & bisa dipinjam (Buku
+                  Elektronik tanpa batas eksemplar).
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setInspectedBook(null)}
+                    className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+                  >
+                    Tutup
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSubTab("elektronik");
+                      setSelectedDigitalBook(inspectedBook.book);
+                      setShowForm(true);
+                      setInspectedBook(null);
+                    }}
+                    className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+                  >
+                    Pinjam Buku Ini
+                  </button>
+                </div>
+              </div>
+            ) : (
+              (() => {
+                const b = inspectedBook.book;
+                const available = getAvailablePhysicalStock(b);
+                const borrowed = b.dipinjam ?? 0;
+                return (
+                  <div className="space-y-3">
+                    <div>
+                      <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                        {b.judul}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {b.kode_inventaris ? `${b.kode_inventaris} • ` : ""}
+                        {b.penulis || "Tanpa penulis"}
+                        {b.rak ? ` • ${b.rak}` : ""}
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 text-center">
+                      <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800">
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                          Total Stok
+                        </p>
+                        <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                          {b.stok} eks
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800">
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                          Dipinjam
+                        </p>
+                        <p className="text-sm font-bold text-amber-700 dark:text-amber-400">
+                          {borrowed} eks
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800">
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                          Tersedia
+                        </p>
+                        <p
+                          className={`text-sm font-bold ${
+                            available > 0
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-rose-700 dark:text-rose-400"
+                          }`}
+                        >
+                          {available} eks
+                        </p>
+                      </div>
+                    </div>
+
+                    <div
+                      className={`rounded-xl border p-3 text-xs font-medium ${
+                        available > 0
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+                          : "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
+                      }`}
+                    >
+                      {available > 0
+                        ? `Tersedia ${available} eksemplar dan dapat langsung dipinjam.`
+                        : "Stok habis (0 tersedia). Belum dapat dipinjam hingga ada pengembalian."}
+                    </div>
+
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setInspectedBook(null)}
+                        className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+                      >
+                        Tutup
+                      </button>
+                      {available > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSubTab("cetak");
+                            setSelectedPhysicalBook(b);
+                            setShowForm(true);
+                            setInspectedBook(null);
+                          }}
+                          className="rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+                        >
+                          Pinjam Buku Ini
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

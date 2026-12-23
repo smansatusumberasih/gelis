@@ -115,7 +115,7 @@ export function CatalogClient({
             }`}
           >
             <BookOpen className="h-3.5 w-3.5" />
-            Buku Digital (E-Book)
+            Buku Elektronik
           </button>
           <button
             type="button"
@@ -127,7 +127,7 @@ export function CatalogClient({
             }`}
           >
             <BookCopy className="h-3.5 w-3.5" />
-            Buku Fisik (Stok Perpustakaan)
+            Buku Cetak
           </button>
         </div>
       </div>
