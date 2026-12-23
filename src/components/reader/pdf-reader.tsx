@@ -46,9 +46,11 @@ export function PdfReader({
   const { showToast } = useToast();
   const totalHalaman = Math.max(1, totalHalamanDefault || 100);
   const [halaman, setHalaman] = useState<number>(() => {
-    const local = getLocalReadingProgress(bukuId);
-    if (local && local.halamanTerakhir > 0) {
-      return Math.min(local.halamanTerakhir, totalHalaman);
+    if (userId) {
+      const local = getLocalReadingProgress(bukuId);
+      if (local && local.halamanTerakhir > 0) {
+        return Math.min(local.halamanTerakhir, totalHalaman);
+      }
     }
     return Math.min(Math.max(1, initialPage), totalHalaman);
   });
@@ -119,18 +121,19 @@ export function PdfReader({
     [bukuId, totalHalaman, userId]
   );
 
-  // Simpan dulu ke localStorage setiap ganti halaman, lalu debounce sync ke Supabase (1.5 detik)
+  // Simpan dulu ke localStorage setiap ganti halaman (khusus anggota login), lalu debounce sync ke Supabase (1.5 detik)
   const handlePageChange = useCallback(
     (nextPage: number) => {
       const clamped = Math.min(Math.max(1, nextPage), totalHalaman);
       setHalaman(clamped);
+
+      if (!userId) return;
       saveLocalReadingProgress(bukuId, {
         halamanTerakhir: clamped,
         totalHalaman,
         updatedAt: Date.now(),
       });
 
-      if (!userId) return;
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = setTimeout(() => {
         syncToSupabase(clamped);

@@ -17,6 +17,11 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
+  getGuestSession,
+  subscribeGuestSession,
+  type GuestSession,
+} from "@/lib/cache/guest-session";
+import {
   formatTanggalIndonesia,
   normalizePdfViewerUrl,
 } from "@/lib/utils/pdf-url";
@@ -51,6 +56,7 @@ export function BookDetailClient({
   const { showToast } = useToast();
   const [userId, setUserId] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<UserRole | null>(null);
+  const [guestSession, setGuestSession] = useState<GuestSession | null>(null);
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [initialPage, setInitialPage] = useState(1);
   const [showReader, setShowReader] = useState(false);
@@ -114,6 +120,12 @@ export function BookDetailClient({
   const [rating, setRating] = useState(5);
   const [submitting, setSubmitting] = useState(false);
   const [formMsg, setFormMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const syncGuest = () => setGuestSession(getGuestSession());
+    syncGuest();
+    return subscribeGuestSession(syncGuest);
+  }, []);
 
   useEffect(() => {
     const supabase = createClient();
@@ -229,6 +241,8 @@ export function BookDetailClient({
   }
 
   const isAdmin = userRole === "admin";
+  const isGuest = !userId && Boolean(guestSession);
+  const canRead = Boolean(userId || isGuest);
 
   return (
     <div className="space-y-8">
@@ -321,8 +335,11 @@ export function BookDetailClient({
               onMouseEnter={preloadPdfReader}
               onFocus={preloadPdfReader}
               onClick={() => {
-                if (!userId) {
-                  showToast("Silakan masuk akun anggota untuk membaca e-book.", "info");
+                if (!canRead) {
+                  showToast(
+                    "Silakan masuk akun anggota atau pilih Tamu untuk membaca e-book.",
+                    "info"
+                  );
                   router.push("/masuk");
                   return;
                 }
@@ -333,7 +350,7 @@ export function BookDetailClient({
               <BookOpen className="h-4 w-4" />
               {showReader
                 ? "Tutup Pembaca"
-                : userId
+                : canRead
                   ? "Baca E-Book Sekarang"
                   : "Masuk untuk Membaca"}
             </button>

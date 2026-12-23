@@ -20,16 +20,25 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { clearGelisLocalCache } from "@/lib/cache/local-master";
+import {
+  clearGuestSession,
+  getGuestSession,
+  subscribeGuestSession,
+  type GuestSession,
+} from "@/lib/cache/guest-session";
 import { normalizeUserRole } from "@/lib/utils/role";
 import { useTheme } from "@/components/providers/theme-provider";
+import { useToast } from "@/components/providers/toast-provider";
 import type { Profile } from "@/types/database";
 
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
+  const { showToast } = useToast();
   const [menuOpen, setMenuOpen] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [guestSession, setGuestSession] = useState<GuestSession | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
@@ -88,12 +97,27 @@ export function Navbar() {
     };
   }, []);
 
+  useEffect(() => {
+    const syncGuest = () => setGuestSession(getGuestSession());
+    syncGuest();
+    return subscribeGuestSession(syncGuest);
+  }, []);
+
   async function handleLogout() {
     const supabase = createClient();
     await supabase.auth.signOut();
     clearGelisLocalCache();
     setProfile(null);
     setMenuOpen(false);
+    router.push("/");
+    router.refresh();
+  }
+
+  function handleGuestLogout() {
+    clearGuestSession();
+    setGuestSession(null);
+    setMenuOpen(false);
+    showToast("Terima kasih sudah berkunjung", "success");
     router.push("/");
     router.refresh();
   }
@@ -225,6 +249,25 @@ export function Navbar() {
                 Keluar
               </button>
             </div>
+          ) : guestSession ? (
+            <div className="flex items-center gap-2">
+              <div className="text-right">
+                <p className="max-w-[140px] truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
+                  {guestSession.namaLengkap}
+                </p>
+                <p className="text-[11px] text-teal-700 dark:text-teal-400">
+                  Tamu
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleGuestLogout}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Keluar
+              </button>
+            </div>
           ) : (
             <Link
               href="/masuk"
@@ -314,6 +357,25 @@ export function Navbar() {
                 <button
                   type="button"
                   onClick={handleLogout}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:text-slate-200"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Keluar
+                </button>
+              </div>
+            ) : guestSession ? (
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                    {guestSession.namaLengkap}
+                  </p>
+                  <p className="text-xs text-teal-700 dark:text-teal-400">
+                    Tamu
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleGuestLogout}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:text-slate-200"
                 >
                   <LogOut className="h-3.5 w-3.5" />
