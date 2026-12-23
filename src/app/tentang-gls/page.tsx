@@ -54,7 +54,7 @@ export default function TentangGlsPage() {
             Tentang GELIS SMA Negeri 1 Sumberasih
           </h1>
           <p className="text-sm leading-relaxed text-teal-50/90 xl:text-xs xl:tracking-tight">
-            GELIS adalah platform perpustakaan digital sekolah untuk mendukung Gerakan Literasi Sekolah dengan memudahkan akses koleksi bacaan, pemantauan progres, dan berbagi resensi bagi seluruh warga sekolah.
+            GELIS adalah platform perpustakaan digital sekolah untuk mendukung Gerakan Literasi Sekolah.
           </p>
         </div>
       </section>
