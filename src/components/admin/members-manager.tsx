@@ -25,9 +25,9 @@ interface MemberRow {
 }
 
 const DEFAULT_KELAS = [
-  "X-1", "X-2", "X-3", "X-4", "X-5", "X-6", "X-7", "X-8",
-  "XI-1", "XI-2", "XI-3", "XI-4", "XI-5", "XI-6", "XI-7", "XI-8",
-  "XII-1", "XII-2", "XII-3", "XII-4", "XII-5", "XII-6", "XII-7", "XII-8",
+  "X-A", "X-B", "X-C",
+  "XI-A", "XI-B", "XI-C",
+  "XII-A", "XII-B",
 ];
 
 export function MembersManager({ currentRole }: { currentRole: UserRole }) {
@@ -46,7 +46,7 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("Smansasih123!");
   const [nisNip, setNisNip] = useState("");
-  const [kelas, setKelas] = useState("X-1");
+  const [kelas, setKelas] = useState("X-A");
   const [role, setRole] = useState<UserRole>("siswa");
   const [savingAdd, setSavingAdd] = useState(false);
 
@@ -59,7 +59,7 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
   const [editPassword, setEditPassword] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
 
-  const { data, isLoading, mutate } = useSWR(
+  const { data, isLoading, error, mutate } = useSWR(
     ["admin-members", page, search, roleFilter, kelasFilter],
     async () => {
       const params = new URLSearchParams({
@@ -69,7 +69,10 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
         kelas: kelasFilter,
       });
       const res = await fetch(`/api/admin/users?${params.toString()}`);
-      if (!res.ok) throw new Error("Gagal memuat daftar anggota.");
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || "Gagal memuat daftar anggota.");
+      }
       return (await res.json()) as { items: MemberRow[]; total: number };
     },
     { revalidateOnFocus: false, revalidateOnReconnect: false }
@@ -275,7 +278,7 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
         nama_lengkap: "Budi Santoso",
         nis_nip: "20241001",
         password: "Password123!",
-        kelas: "X-1",
+        kelas: "X-A",
         role: "siswa",
         email: "",
       },
@@ -435,7 +438,7 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
             type="text"
             value={kelas}
             onChange={(e) => setKelas(e.target.value)}
-            placeholder="Kelas (misal X-1)"
+            placeholder="Kelas (misal X-A)"
             className="rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           />
           <div className="flex gap-2">
@@ -490,6 +493,17 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
                   className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400"
                 >
                   Memuat daftar anggota...
+                </td>
+              </tr>
+            ) : error ? (
+              <tr>
+                <td
+                  colSpan={5}
+                  className="px-4 py-8 text-center text-xs text-rose-600 dark:text-rose-400"
+                >
+                  {error instanceof Error
+                    ? error.message
+                    : "Gagal memuat daftar anggota."}
                 </td>
               </tr>
             ) : !data?.items.length ? (
@@ -650,7 +664,7 @@ export function MembersManager({ currentRole }: { currentRole: UserRole }) {
                     type="text"
                     value={editKelas}
                     onChange={(e) => setEditKelas(e.target.value)}
-                    placeholder="Misal X-1"
+                    placeholder="Misal X-A"
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                   />
                 </div>

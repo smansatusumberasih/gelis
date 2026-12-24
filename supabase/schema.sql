@@ -726,7 +726,7 @@ insert into public.pengaturan_umum (kunci, nilai)
 values
   (
     'daftar_kelas',
-    '["X-1","X-2","X-3","X-4","X-5","X-6","X-7","X-8","XI-1","XI-2","XI-3","XI-4","XI-5","XI-6","XI-7","XI-8","XII-1","XII-2","XII-3","XII-4","XII-5","XII-6","XII-7","XII-8"]'::jsonb
+    '["X-A","X-B","X-C","XI-A","XI-B","XI-C","XII-A","XII-B"]'::jsonb
   ),
   (
     'info_sekolah',

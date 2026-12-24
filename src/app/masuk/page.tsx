@@ -9,9 +9,9 @@ import { getMasterCache, setMasterCache } from "@/lib/cache/local-master";
 import { saveGuestSession } from "@/lib/cache/guest-session";
 
 const DEFAULT_KELAS = [
-  "X-1", "X-2", "X-3", "X-4", "X-5", "X-6", "X-7", "X-8",
-  "XI-1", "XI-2", "XI-3", "XI-4", "XI-5", "XI-6", "XI-7", "XI-8",
-  "XII-1", "XII-2", "XII-3", "XII-4", "XII-5", "XII-6", "XII-7", "XII-8",
+  "X-A", "X-B", "X-C",
+  "XI-A", "XI-B", "XI-C",
+  "XII-A", "XII-B",
 ];
 
 export default function MasukPage() {
@@ -22,7 +22,7 @@ export default function MasukPage() {
   const [namaLengkap, setNamaLengkap] = useState("");
   const [alamatTamu, setAlamatTamu] = useState("");
   const [nisNip, setNisNip] = useState("");
-  const [kelas, setKelas] = useState("X-1");
+  const [kelas, setKelas] = useState("X-A");
   const [daftarKelas, setDaftarKelas] = useState<string[]>(DEFAULT_KELAS);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
