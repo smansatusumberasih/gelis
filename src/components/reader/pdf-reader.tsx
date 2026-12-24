@@ -31,6 +31,7 @@ interface PdfReaderProps {
   userId: string | null;
   isAdmin?: boolean;
   initialPage: number;
+  initialStatus?: "sedang_dibaca" | "selesai" | null;
   onClose: () => void;
 }
 
@@ -42,12 +43,17 @@ export function PdfReader({
   userId,
   isAdmin = false,
   initialPage,
+  initialStatus = null,
   onClose,
 }: PdfReaderProps) {
   const { showToast } = useToast();
   const { mutate: globalMutate } = useSWRConfig();
   const totalHalaman = Math.max(1, totalHalamanDefault || 100);
   const [halaman, setHalaman] = useState<number>(() => {
+    // Jika buku sebelumnya sudah selesai lalu dibaca ulang, mulai dari halaman 1
+    if (initialStatus === "selesai") {
+      return 1;
+    }
     if (userId && !isAdmin) {
       const local = getLocalReadingProgress(bukuId);
       if (local && local.halamanTerakhir > 0) {
@@ -98,8 +104,7 @@ export function PdfReader({
       const persentase = markDone
         ? 100
         : Math.min(100, Math.round((targetPage / totalHalaman) * 100));
-      const status =
-        markDone || targetPage >= totalHalaman ? "selesai" : "sedang_dibaca";
+      const status = markDone ? "selesai" : "sedang_dibaca";
 
       try {
         const supabase = createClient();
@@ -181,6 +186,7 @@ export function PdfReader({
   }
 
   const persentase = Math.min(100, Math.round((halaman / totalHalaman) * 100));
+  const isLastPage = halaman >= totalHalaman;
 
   return (
     <div
@@ -345,12 +351,18 @@ export function PdfReader({
                 </button>
                 <button
                   type="button"
+                  disabled={!isLastPage}
+                  title={
+                    isLastPage
+                      ? "Tandai buku selesai dibaca"
+                      : `Buka sampai halaman terakhir (Hal. ${totalHalaman}) untuk menyelesaikan`
+                  }
                   onClick={async () => {
-                    handlePageChange(totalHalaman);
+                    if (!isLastPage) return;
                     await syncToSupabase(totalHalaman, true);
                     showToast("Selamat! Buku ditandai selesai dibaca.", "success");
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-emerald-600"
+                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-emerald-600 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400 disabled:opacity-70"
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   Selesai

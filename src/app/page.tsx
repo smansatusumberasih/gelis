@@ -3,14 +3,17 @@ import { Suspense } from "react";
 import {
   BookMarked,
   BookOpen,
+  Flame,
   Layers,
   NotebookPen,
 } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
+  BUKU_KATALOG_COLUMNS,
   fetchAllKategori,
   fetchBukuCatalog,
 } from "@/lib/queries/catalog";
+import { BookCard } from "@/components/catalog/book-card";
 import { CatalogClient } from "@/components/catalog/catalog-client";
 import { CatalogSkeleton } from "@/components/catalog/catalog-skeleton";
 import { LatestJournals } from "@/components/catalog/latest-journals";
@@ -27,29 +30,39 @@ async function KatalogContent() {
   let initialItems: BukuKatalogItem[] = [];
   let initialTotal = 0;
   let initialKategori: Kategori[] = [];
+  let favoriteBooks: BukuKatalogItem[] = [];
   let latestJurnals: JurnalLiterasi[] = [];
   let totalJurnal = 0;
   let isLoggedIn = false;
 
   try {
     const supabase = await createServerSupabaseClient();
-    const [catalogRes, kategoriRes, jurnalRes, userRes] = await Promise.all([
-      fetchBukuCatalog(supabase, { page: 1 }),
-      fetchAllKategori(supabase),
-      supabase
-        .from("jurnal_literasi")
-        .select(
-          "id, user_id, buku_id, judul_resensi, isi_resensi, kutipan_favorit, rating, status_verifikasi, catatan_guru, created_at, profiles:user_id(nama_lengkap, kelas), buku:buku_id(id, judul, penulis, cover_url)",
-          { count: "exact" }
-        )
-        .eq("status_verifikasi", "disetujui")
-        .order("created_at", { ascending: false })
-        .limit(3),
-      supabase.auth.getUser(),
-    ]);
+    const [catalogRes, kategoriRes, favRes, jurnalRes, userRes] =
+      await Promise.all([
+        fetchBukuCatalog(supabase, { page: 1 }),
+        fetchAllKategori(supabase),
+        supabase
+          .from("buku")
+          .select(BUKU_KATALOG_COLUMNS)
+          .eq("status", "tersedia")
+          .gt("total_dibaca", 0)
+          .order("total_dibaca", { ascending: false })
+          .limit(4),
+        supabase
+          .from("jurnal_literasi")
+          .select(
+            "id, user_id, buku_id, judul_resensi, isi_resensi, kutipan_favorit, rating, status_verifikasi, catatan_guru, created_at, profiles:user_id(nama_lengkap, kelas), buku:buku_id(id, judul, penulis, cover_url)",
+            { count: "exact" }
+          )
+          .eq("status_verifikasi", "disetujui")
+          .order("created_at", { ascending: false })
+          .limit(3),
+        supabase.auth.getUser(),
+      ]);
     initialItems = catalogRes.items;
     initialTotal = catalogRes.total;
     initialKategori = kategoriRes;
+    favoriteBooks = (favRes.data as unknown as BukuKatalogItem[]) ?? [];
     latestJurnals = (jurnalRes.data as unknown as JurnalLiterasi[]) ?? [];
     totalJurnal = jurnalRes.count ?? 0;
     isLoggedIn = Boolean(userRes.data.user);
@@ -111,10 +124,31 @@ async function KatalogContent() {
       </section>
 
       <QuickResumeBanner />
+
+      {favoriteBooks.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-slate-100">
+              <Flame className="h-5 w-5 text-amber-500" />
+              Buku Favorit &amp; Sering Dibaca
+            </h2>
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              Berdasarkan jumlah pembaca terbanyak
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {favoriteBooks.map((book) => (
+              <BookCard key={book.id} buku={book} isFavorite />
+            ))}
+          </div>
+        </section>
+      )}
+
       <CatalogClient
         initialItems={initialItems}
         initialTotal={initialTotal}
         initialKategori={initialKategori}
+        favoriteIds={favoriteBooks.map((b) => b.id)}
       />
       <LatestJournals items={latestJurnals} />
     </div>

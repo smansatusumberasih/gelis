@@ -179,7 +179,7 @@ export default function JurnalPage() {
                 : "text-slate-600 dark:text-slate-300"
             }`}
           >
-            Terverifikasi
+            Semua Jurnal
           </button>
           <button
             type="button"

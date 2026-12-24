@@ -3,15 +3,17 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { BookOpen, Eye, FileText } from "lucide-react";
+import { BookOpen, Eye, FileText, Flame } from "lucide-react";
 import type { BukuKatalogItem } from "@/types/database";
 
 export function BookCard({
   buku,
   priority = false,
+  isFavorite = false,
 }: {
   buku: BukuKatalogItem;
   priority?: boolean;
+  isFavorite?: boolean;
 }) {
   const [imgError, setImgError] = useState(false);
   const showCover = Boolean(buku.cover_url) && !imgError;
@@ -26,6 +28,12 @@ export function BookCard({
         onContextMenu={(e) => e.preventDefault()}
         className="book-stage relative aspect-[3/4] w-full select-none overflow-hidden bg-gradient-to-b from-slate-100 to-slate-200/70 p-3 sm:p-3.5 dark:from-slate-800/90 dark:to-slate-900"
       >
+        {isFavorite && (
+          <span className="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs">
+            <Flame className="h-3 w-3" />
+            Favorit
+          </span>
+        )}
         <div className="book-3d h-full w-full">
           {/* Inner stacked pages revealed when the cover opens */}
           <div aria-hidden="true" className="book-pages" />

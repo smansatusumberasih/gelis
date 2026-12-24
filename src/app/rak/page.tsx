@@ -8,32 +8,27 @@ import {
   Award,
   BookCopy,
   BookMarked,
-  Bookmark,
   BookOpen,
   CheckCircle2,
   Clock,
   Flame,
   PenTool,
   Sparkles,
-  Trash2,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { getMasterCache, setMasterCache } from "@/lib/cache/local-master";
 import { formatTanggalIndonesia } from "@/lib/utils/pdf-url";
-import { useToast } from "@/components/providers/toast-provider";
 import type {
-  BookmarkItem,
   InfoSekolah,
   ProgresBaca,
   SirkulasiFisik,
 } from "@/types/database";
 
-type ShelfTab = "sedang" | "ingin" | "selesai" | "fisik";
+type ShelfTab = "fisik" | "sedang" | "selesai";
 const DEFAULT_TARGET_SEMESTER = 4;
 
 export default function RakBukukuPage() {
-  const { showToast } = useToast();
-  const [tab, setTab] = useState<ShelfTab>("sedang");
+  const [tab, setTab] = useState<ShelfTab>("fisik");
   const [targetSemester, setTargetSemester] = useState(DEFAULT_TARGET_SEMESTER);
 
   useEffect(() => {
@@ -65,7 +60,7 @@ export default function RakBukukuPage() {
     };
   }, []);
 
-  const { data, isLoading, mutate } = useSWR(
+  const { data, isLoading } = useSWR(
     "rak-bukuku",
     async () => {
       const supabase = createClient();
@@ -76,13 +71,12 @@ export default function RakBukukuPage() {
         return {
           signedIn: false,
           progresList: [] as ProgresBaca[],
-          bookmarks: [] as BookmarkItem[],
           physicalLoans: [] as SirkulasiFisik[],
           approvedJurnals: 0,
         };
       }
 
-      const [progRes, bmRes, jurnalRes, fisikRes] = await Promise.all([
+      const [progRes, jurnalRes, fisikRes] = await Promise.all([
         supabase
           .from("progres_baca")
           .select(
@@ -90,14 +84,6 @@ export default function RakBukukuPage() {
           )
           .eq("user_id", user.id)
           .order("terakhir_dibaca_at", { ascending: false })
-          .limit(100),
-        supabase
-          .from("bookmark")
-          .select(
-            "id, buku_id, created_at, buku:buku_id(id, judul, penulis, kategori_id, kelas_target, jumlah_halaman, cover_url, total_dibaca, status, created_at, kategori:kategori_id(id, nama, slug, warna))"
-          )
-          .eq("user_id", user.id)
-          .order("created_at", { ascending: false })
           .limit(100),
         supabase
           .from("jurnal_literasi")
@@ -117,7 +103,6 @@ export default function RakBukukuPage() {
       return {
         signedIn: true,
         progresList: (progRes.data as unknown as ProgresBaca[]) ?? [],
-        bookmarks: (bmRes.data as unknown as BookmarkItem[]) ?? [],
         physicalLoans: (fisikRes.data as unknown as SirkulasiFisik[]) ?? [],
         approvedJurnals: jurnalRes.count ?? 0,
       };
@@ -130,24 +115,12 @@ export default function RakBukukuPage() {
     }
   );
 
-  async function handleRemoveBookmark(id: string) {
-    const supabase = createClient();
-    const { error } = await supabase.from("bookmark").delete().eq("id", id);
-    if (error) {
-      showToast("Gagal menghapus buku dari daftar Ingin Dibaca.", "error");
-      return;
-    }
-    showToast("Dihapus dari daftar Ingin Dibaca.", "info");
-    mutate();
-  }
-
   const sedangDibaca = (data?.progresList ?? []).filter(
     (p) => p.status === "sedang_dibaca"
   );
   const selesaiDibaca = (data?.progresList ?? []).filter(
     (p) => p.status === "selesai"
   );
-  const inginDibaca = data?.bookmarks ?? [];
   const pinjamanFisik = data?.physicalLoans ?? [];
 
   const completed = selesaiDibaca.length;
@@ -193,8 +166,8 @@ export default function RakBukukuPage() {
           Rak Buku & Dasbor Literasi
         </h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Kelola daftar ingin dibaca, pantau progres membaca, dan lihat target
-          literasi semestermu.
+          Pantau pinjaman buku, progres membaca, dan lihat target literasi
+          semestermu.
         </p>
       </div>
 
@@ -258,8 +231,7 @@ export default function RakBukukuPage() {
                   {completed} / {targetSemester} Buku Selesai
                 </p>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  {approvedJurnals} jurnal disetujui • {inginDibaca.length}{" "}
-                  tersimpan
+                  {approvedJurnals} jurnal disetujui
                 </p>
               </div>
             </div>
@@ -290,8 +262,19 @@ export default function RakBukukuPage() {
             </div>
           </section>
 
-          {/* Tab Rak Buku */}
+          {/* Tab Rak Buku: Pinjaman Buku, Sedang Dibaca, Selesai Dibaca */}
           <div className="inline-flex flex-wrap rounded-xl bg-slate-200/70 p-1 text-xs font-semibold dark:bg-slate-800">
+            <button
+              type="button"
+              onClick={() => setTab("fisik")}
+              className={`rounded-lg px-3.5 py-2 ${
+                tab === "fisik"
+                  ? "bg-white text-teal-800 shadow-xs dark:bg-slate-900 dark:text-teal-400"
+                  : "text-slate-600 dark:text-slate-300"
+              }`}
+            >
+              Pinjaman Buku ({pinjamanFisik.length})
+            </button>
             <button
               type="button"
               onClick={() => setTab("sedang")}
@@ -305,17 +288,6 @@ export default function RakBukukuPage() {
             </button>
             <button
               type="button"
-              onClick={() => setTab("ingin")}
-              className={`rounded-lg px-3.5 py-2 ${
-                tab === "ingin"
-                  ? "bg-white text-teal-800 shadow-xs dark:bg-slate-900 dark:text-teal-400"
-                  : "text-slate-600 dark:text-slate-300"
-              }`}
-            >
-              Ingin Dibaca ({inginDibaca.length})
-            </button>
-            <button
-              type="button"
               onClick={() => setTab("selesai")}
               className={`rounded-lg px-3.5 py-2 ${
                 tab === "selesai"
@@ -324,17 +296,6 @@ export default function RakBukukuPage() {
               }`}
             >
               Selesai Dibaca ({selesaiDibaca.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab("fisik")}
-              className={`rounded-lg px-3.5 py-2 ${
-                tab === "fisik"
-                  ? "bg-white text-teal-800 shadow-xs dark:bg-slate-900 dark:text-teal-400"
-                  : "text-slate-600 dark:text-slate-300"
-              }`}
-            >
-              Pinjaman Buku ({pinjamanFisik.length})
             </button>
           </div>
 
@@ -401,72 +362,6 @@ export default function RakBukukuPage() {
                     </span>
                   </div>
                 ))}
-              </div>
-            )
-          ) : tab === "ingin" ? (
-            inginDibaca.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center dark:border-slate-700 dark:bg-slate-900">
-                <Bookmark className="mx-auto mb-2 h-8 w-8 text-slate-300" />
-                <p className="text-sm text-slate-600 dark:text-slate-300">
-                  Belum ada buku yang ditandai ingin dibaca.
-                </p>
-              </div>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
-                {inginDibaca.map(
-                  (item) =>
-                    item.buku && (
-                      <div
-                        key={item.id}
-                        className="flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
-                      >
-                        <Link
-                          href={`/buku/${item.buku_id}`}
-                          prefetch={false}
-                          className="relative h-20 w-14 shrink-0 overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800"
-                        >
-                          {item.buku.cover_url ? (
-                            <Image
-                              src={item.buku.cover_url}
-                              alt={item.buku.judul}
-                              fill
-                              unoptimized
-                              loading="lazy"
-                              decoding="async"
-                              className="object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-full w-full items-center justify-center bg-teal-700 text-white">
-                              <BookOpen className="h-5 w-5" />
-                            </div>
-                          )}
-                        </Link>
-                        <div className="min-w-0 flex-1">
-                          <Link
-                            href={`/buku/${item.buku_id}`}
-                            prefetch={false}
-                            className="line-clamp-1 text-sm font-bold text-slate-900 hover:text-teal-700 dark:text-slate-100 dark:hover:text-teal-400"
-                          >
-                            {item.buku.judul}
-                          </Link>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {item.buku.penulis}
-                          </p>
-                          <p className="mt-1 text-[11px] text-slate-400">
-                            Disimpan {formatTanggalIndonesia(item.created_at)}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveBookmark(item.id)}
-                          title="Hapus dari daftar"
-                          className="rounded-lg p-2 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    )
-                )}
               </div>
             )
           ) : (

@@ -20,13 +20,16 @@ interface CatalogClientProps {
   initialItems: BukuKatalogItem[];
   initialTotal: number;
   initialKategori: Kategori[];
+  favoriteIds?: string[];
 }
 
 export function CatalogClient({
   initialItems,
   initialTotal,
   initialKategori,
+  favoriteIds = [],
 }: CatalogClientProps) {
+  const favoriteSet = new Set(favoriteIds);
   const [catalogMode, setCatalogMode] = useState<"digital" | "fisik">("digital");
   const [searchInput, setSearchInput] = useState("");
   const debouncedSearch = useDebounce(searchInput, 350);
@@ -247,7 +250,12 @@ export function CatalogClient({
 
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {items.map((buku, idx) => (
-              <BookCard key={buku.id} buku={buku} priority={idx < 5} />
+              <BookCard
+                key={buku.id}
+                buku={buku}
+                priority={idx < 5}
+                isFavorite={favoriteSet.has(buku.id)}
+              />
             ))}
           </div>
 

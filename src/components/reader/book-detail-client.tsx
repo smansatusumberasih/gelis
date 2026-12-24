@@ -59,6 +59,9 @@ export function BookDetailClient({
   const [guestSession, setGuestSession] = useState<GuestSession | null>(null);
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [initialPage, setInitialPage] = useState(1);
+  const [readingStatus, setReadingStatus] = useState<
+    "sedang_dibaca" | "selesai" | null
+  >(null);
   const [showReader, setShowReader] = useState(false);
   const [coverError, setCoverError] = useState(false);
   const [jurnals, setJurnals] = useState<JurnalLiterasi[]>(initialJurnals);
@@ -149,7 +152,7 @@ export function BookDetailClient({
           .maybeSingle(),
         supabase
           .from("progres_baca")
-          .select("halaman_terakhir")
+          .select("halaman_terakhir, status")
           .eq("user_id", user.id)
           .eq("buku_id", buku.id)
           .maybeSingle(),
@@ -162,7 +165,11 @@ export function BookDetailClient({
         return;
       }
       setIsBookmarked(Boolean(bmRes.data));
-      if (progRes.data?.halaman_terakhir) {
+      if (progRes.data?.status === "selesai") {
+        setReadingStatus("selesai");
+        setInitialPage(1);
+      } else if (progRes.data?.halaman_terakhir) {
+        setReadingStatus("sedang_dibaca");
         setInitialPage(progRes.data.halaman_terakhir);
       }
     });
@@ -358,7 +365,9 @@ export function BookDetailClient({
                 : isAdmin
                   ? "Pratinjau E-Book"
                   : canRead
-                    ? "Baca E-Book Sekarang"
+                    ? readingStatus === "selesai"
+                      ? "Baca Ulang E-Book"
+                      : "Baca E-Book Sekarang"
                     : "Masuk untuk Membaca"}
             </button>
 
@@ -392,6 +401,7 @@ export function BookDetailClient({
           userId={userId}
           isAdmin={isAdmin}
           initialPage={initialPage}
+          initialStatus={readingStatus}
           onClose={() => setShowReader(false)}
         />
       )}

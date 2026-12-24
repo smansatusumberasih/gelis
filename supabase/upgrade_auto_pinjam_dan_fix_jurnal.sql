@@ -276,4 +276,33 @@ $$;
 
 grant execute on function public.pinjam_buku_fisik(uuid, text) to authenticated;
 
+-- 5. Hitung ulang jumlah pembaca (total_dibaca) saat buku dibaca pertama kali
+--    MAUPUN saat dibaca ulang setelah sebelumnya berstatus 'selesai'
+create or replace function public.increment_buku_total_dibaca()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if tg_op = 'INSERT' then
+    update public.buku
+    set total_dibaca = total_dibaca + 1
+    where id = new.buku_id;
+  elsif tg_op = 'UPDATE'
+    and old.status = 'selesai'
+    and new.status = 'sedang_dibaca' then
+    update public.buku
+    set total_dibaca = total_dibaca + 1
+    where id = new.buku_id;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_progres_increment_dibaca on public.progres_baca;
+create trigger trg_progres_increment_dibaca
+  after insert or update of status on public.progres_baca
+  for each row execute function public.increment_buku_total_dibaca();
+
 notify pgrst, 'reload schema';
