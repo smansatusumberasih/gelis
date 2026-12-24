@@ -8,6 +8,7 @@ import {
   BookMarked,
   BookOpen,
   Compass,
+  Home,
   LogIn,
   LogOut,
   Menu,
@@ -137,19 +138,27 @@ export function Navbar() {
 
   const navLinks = profile
     ? [
-        { href: "/", label: "Katalog", icon: BookOpen },
+        { href: "/", label: "Beranda", icon: Home },
+        { href: "/tentang-gls", label: "Tentang Gelis", icon: Compass },
+        { href: "/koleksi", label: "Koleksi Buku", icon: BookOpen },
         ...(!isManagerRole(profile.role)
           ? [{ href: "/rak", label: "Rak Buku", icon: BookMarked }]
           : []),
         { href: "/jurnal", label: "Jurnal", icon: NotebookPen },
         { href: "/peringkat", label: "Peringkat", icon: Trophy },
-        { href: "/tentang-gls", label: "Tentang Gelis", icon: Compass },
       ]
     : [
-        { href: "/", label: "Katalog", icon: BookOpen },
-        { href: "/jurnal", label: "Jurnal", icon: NotebookPen },
+        { href: "/", label: "Beranda", icon: Home },
         { href: "/tentang-gls", label: "Tentang Gelis", icon: Compass },
+        { href: "/koleksi", label: "Koleksi Buku", icon: BookOpen },
       ];
+
+  function isLinkActive(href: string) {
+    if (href === "/koleksi") {
+      return pathname === "/koleksi" || pathname.startsWith("/buku/");
+    }
+    return pathname === href;
+  }
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
@@ -181,7 +190,7 @@ export function Navbar() {
         {/* Navigasi Desktop */}
         <nav className="hidden items-center gap-1 md:flex" aria-label="Menu Utama">
           {navLinks.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href;
+            const active = isLinkActive(href);
             return (
               <Link
                 key={href}
@@ -312,7 +321,7 @@ export function Navbar() {
         <div className="border-t border-slate-200 bg-white px-4 py-3 md:hidden dark:border-slate-800 dark:bg-slate-900">
           <nav className="flex flex-col gap-1">
             {navLinks.map(({ href, label, icon: Icon }) => {
-              const active = pathname === href;
+              const active = isLinkActive(href);
               return (
                 <Link
                   key={href}
@@ -389,10 +398,10 @@ export function Navbar() {
                 href="/masuk"
                 prefetch={false}
                 onClick={() => setMenuOpen(false)}
-                className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white"
+                className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800"
               >
                 <LogIn className="h-4 w-4" />
-                Masuk Akun Siswa / Guru
+                Masuk
               </Link>
             )}
           </div>

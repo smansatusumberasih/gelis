@@ -419,11 +419,11 @@ export default function RakBukukuPage() {
                         : "Belum ada buku yang selesai dibaca."}
                     </p>
                     <Link
-                      href="/"
+                      href="/koleksi"
                       prefetch={false}
                       className="mt-3 inline-block text-xs font-semibold text-teal-700 hover:underline dark:text-teal-400"
                     >
-                      Jelajahi Katalog Buku
+                      Jelajahi Koleksi Buku
                     </Link>
                   </div>
                 );

@@ -29,6 +29,7 @@ interface CatalogClientProps {
   initialTotal: number;
   initialKategori: Kategori[];
   favoriteIds?: string[];
+  initialMode?: "digital" | "fisik" | "majalah";
 }
 
 export function CatalogClient({
@@ -36,9 +37,10 @@ export function CatalogClient({
   initialTotal,
   initialKategori,
   favoriteIds = [],
+  initialMode = "digital",
 }: CatalogClientProps) {
   const favoriteSet = new Set(favoriteIds);
-  const [catalogMode, setCatalogMode] = useState<"digital" | "fisik" | "majalah">("digital");
+  const [catalogMode, setCatalogMode] = useState<"digital" | "fisik" | "majalah">(initialMode);
   const [searchInput, setSearchInput] = useState("");
   const debouncedSearch = useDebounce(searchInput, 350);
   const [selectedKategori, setSelectedKategori] = useState("semua");

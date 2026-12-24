@@ -256,11 +256,11 @@ export default function RiwayatPage() {
                 Belum ada riwayat membaca.
               </p>
               <Link
-                href="/"
+                href="/koleksi"
                 prefetch={false}
                 className="mt-3 inline-block text-sm font-semibold text-teal-700 hover:underline dark:text-teal-400"
               >
-                Jelajahi Katalog Buku
+                Jelajahi Koleksi Buku
               </Link>
             </div>
           ) : (

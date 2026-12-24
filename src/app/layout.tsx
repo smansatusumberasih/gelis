@@ -8,7 +8,6 @@ import { ToastProvider } from "@/components/providers/toast-provider";
 import { PwaRegister } from "@/components/pwa-register";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
-import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -69,11 +68,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <ToastProvider>
               <PwaRegister />
               <Navbar />
-              <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-20 sm:px-6 md:pb-6">
+              <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
                 {children}
               </main>
               <Footer />
-              <MobileBottomNav />
             </ToastProvider>
           </SwrProvider>
         </ThemeProvider>

@@ -120,11 +120,11 @@ export default function TentangGlsPage() {
 
         <div className="mt-6 flex flex-wrap gap-3">
           <Link
-            href="/"
+            href="/koleksi"
             prefetch={false}
             className="rounded-xl bg-teal-700 px-5 py-2.5 text-xs font-semibold text-white hover:bg-teal-800"
           >
-            Jelajahi Katalog Buku
+            Jelajahi Koleksi Buku
           </Link>
           <Link
             href="/masuk"
