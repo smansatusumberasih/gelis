@@ -36,6 +36,34 @@ export function normalizePdfViewerUrl(rawUrl: string): {
   return { embedUrl: trimmed, isGoogleDrive: false };
 }
 
+/**
+ * Mengubah tautan gambar Google Drive (view/open/uc/thumbnail) menjadi URL gambar langsung
+ * agar dapat langsung ditampilkan pada tag <img> / <Image unoptimized>.
+ */
+export function normalizeGoogleDriveImageUrl(
+  rawUrl: string,
+  width = 1200
+): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return "";
+
+  const fileMatch = trimmed.match(
+    /drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/
+  );
+  if (fileMatch?.[1]) {
+    return `https://drive.google.com/thumbnail?id=${fileMatch[1]}&sz=w${width}`;
+  }
+
+  const idMatch = trimmed.match(
+    /drive\.google\.com\/(?:open|uc|thumbnail)\?.*id=([a-zA-Z0-9_-]+)/
+  );
+  if (idMatch?.[1]) {
+    return `https://drive.google.com/thumbnail?id=${idMatch[1]}&sz=w${width}`;
+  }
+
+  return trimmed;
+}
+
 export function formatTanggalIndonesia(isoString: string): string {
   try {
     return new Intl.DateTimeFormat("id-ID", {

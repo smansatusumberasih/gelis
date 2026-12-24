@@ -5,7 +5,9 @@ import { useState } from "react";
 import useSWR from "swr";
 import {
   AlertTriangle,
+  Download,
   Edit3,
+  FileSpreadsheet,
   Loader2,
   Newspaper,
   Plus,
@@ -17,7 +19,10 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { useToast } from "@/components/providers/toast-provider";
-import { formatTanggalIndonesia } from "@/lib/utils/pdf-url";
+import {
+  formatTanggalIndonesia,
+  normalizeGoogleDriveImageUrl,
+} from "@/lib/utils/pdf-url";
 import {
   extractStoragePath,
   uploadCompressedMagazineImage,
@@ -60,6 +65,7 @@ export function MagazinesManager() {
   const [imageUrl, setImageUrl] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const { data, isLoading, error, mutate } = useSWR(
     ["admin-majalah", page, debouncedSearch],
@@ -148,7 +154,7 @@ export function MagazinesManager() {
     setSaving(true);
     try {
       const supabase = createClient();
-      let finalImageUrl = imageUrl.trim();
+      let finalImageUrl = normalizeGoogleDriveImageUrl(imageUrl.trim(), 1200);
       let sizeNote = "";
 
       if (imageFile) {
@@ -227,6 +233,138 @@ export function MagazinesManager() {
     await mutate();
   }
 
+  async function handleDownloadTemplate() {
+    const XLSX = await import("xlsx");
+    const today = new Date().toISOString().slice(0, 10);
+    const sampleRows = [
+      {
+        judul: "Buletin Literasi Smansasih Edisi 01",
+        edisi: "Edisi 01 / Januari 2027",
+        kategori: "Majalah",
+        tanggal_terbit: today,
+        image_url:
+          "https://drive.google.com/file/d/CONTOH_ID_FILE_GDRIVE/view?usp=sharing",
+        deskripsi: "Ringkasan singkat isi majalah (opsional)",
+        status: "tersedia",
+        urutan: 1,
+      },
+    ];
+    const ws = XLSX.utils.json_to_sheet(sampleRows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Template Majalah");
+    XLSX.writeFile(wb, "template-import-majalah-gelis.xlsx");
+  }
+
+  async function handleImportExcel(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setImporting(true);
+    try {
+      const XLSX = await import("xlsx");
+      const buffer = await file.arrayBuffer();
+      const wb = XLSX.read(buffer, { type: "array" });
+      const firstSheet = wb.SheetNames[0];
+      if (!firstSheet) {
+        throw new Error("File Excel tidak memiliki sheet.");
+      }
+
+      const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(
+        wb.Sheets[firstSheet],
+        { defval: "" }
+      );
+      if (rawRows.length === 0) {
+        throw new Error("File Excel kosong.");
+      }
+
+      const today = new Date().toISOString().slice(0, 10);
+      const getStr = (row: Record<string, unknown>, keys: string[]) => {
+        for (const k of keys) {
+          const foundKey = Object.keys(row).find(
+            (rk) => rk.trim().toLowerCase() === k.toLowerCase()
+          );
+          if (foundKey !== undefined) {
+            const val = String(row[foundKey] ?? "").trim();
+            if (val) return val;
+          }
+        }
+        return "";
+      };
+
+      const parsedPayloads = rawRows
+        .map((row, idx) => {
+          const rawTitle = getStr(row, ["judul", "title", "nama"]);
+          const rawUrl = getStr(row, [
+            "image_url",
+            "url",
+            "link",
+            "link_gdrive",
+            "gambar",
+          ]);
+          const normalizedUrl = normalizeGoogleDriveImageUrl(rawUrl, 1200);
+          if (!rawTitle || !normalizedUrl) return null;
+
+          const rawDate = getStr(row, ["tanggal_terbit", "tanggal", "date"]);
+          const validDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate)
+            ? rawDate
+            : today;
+          const rawStatus = getStr(row, ["status"]).toLowerCase();
+          const finalStatus: BookStatus =
+            rawStatus === "arsip" ? "arsip" : "tersedia";
+          const rawUrutan = Number(getStr(row, ["urutan", "order", "no"]));
+
+          return {
+            judul: rawTitle,
+            edisi: getStr(row, ["edisi", "edition"]) || null,
+            kategori: getStr(row, ["kategori", "category"]) || "Majalah",
+            deskripsi: getStr(row, ["deskripsi", "description"]) || null,
+            tanggal_terbit: validDate,
+            image_url: normalizedUrl,
+            status: finalStatus,
+            urutan: Number.isFinite(rawUrutan) && rawUrutan > 0
+              ? Math.trunc(rawUrutan)
+              : idx + 1,
+          };
+        })
+        .filter((p): p is NonNullable<typeof p> => p !== null);
+
+      if (parsedPayloads.length === 0) {
+        throw new Error(
+          "Tidak ada baris valid. Pastikan kolom 'judul' dan 'image_url' terisi."
+        );
+      }
+
+      const supabase = createClient();
+      const CHUNK_SIZE = 50;
+      let totalInserted = 0;
+
+      for (let i = 0; i < parsedPayloads.length; i += CHUNK_SIZE) {
+        const chunk = parsedPayloads.slice(i, i + CHUNK_SIZE);
+        const { error: insertErr } = await supabase
+          .from("majalah")
+          .insert(chunk);
+        if (insertErr) throw insertErr;
+        totalInserted += chunk.length;
+      }
+
+      showToast(
+        `Berhasil mengimpor ${totalInserted} edisi majalah.`,
+        "success"
+      );
+      await mutate();
+    } catch (err) {
+      showToast(
+        err instanceof Error
+          ? err.message
+          : "Gagal mengimpor data majalah dari Excel.",
+        "error"
+      );
+    } finally {
+      setImporting(false);
+    }
+  }
+
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -260,21 +398,49 @@ export function MagazinesManager() {
           />
         </div>
 
-        <button
-          type="button"
-          onClick={openCreate}
-          className="inline-flex items-center gap-1.5 self-start rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 sm:self-auto"
-        >
-          <Plus className="h-4 w-4" />
-          Tambah Majalah
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleDownloadTemplate}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Template Excel
+          </button>
+
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+            {importing ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+            )}
+            {importing ? "Mengimpor..." : "Impor Excel / GDrive"}
+            <input
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              disabled={importing}
+              onChange={handleImportExcel}
+              className="hidden"
+            />
+          </label>
+
+          <button
+            type="button"
+            onClick={openCreate}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+          >
+            <Plus className="h-4 w-4" />
+            Tambah Majalah
+          </button>
+        </div>
       </div>
 
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        Gambar flyer majalah 1 halaman otomatis dikompres ke{" "}
-        <strong>WebP (maks 1080px, kualitas 74%)</strong> di browser sebelum
-        diunggah agar tetap tajam namun sangat hemat kuota Storage &amp; Egress.
-        Anda juga bisa memakai tautan gambar eksternal.
+        Unggah gambar flyer otomatis dikompres ke{" "}
+        <strong>WebP (maks 1080px, kualitas 74%)</strong>. Untuk ratusan edisi
+        dari Google Drive, gunakan <strong>Template Excel</strong> +{" "}
+        <strong>Impor Excel / GDrive</strong> (link <code>/view?usp=sharing</code>{" "}
+        otomatis dikonversi agar langsung tampil &amp; hemat kuota Supabase).
       </p>
 
       {showForm && (
@@ -481,7 +647,7 @@ export function MagazinesManager() {
                     <div className="flex items-center gap-3">
                       <div className="relative h-14 w-11 shrink-0 overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800">
                         <Image
-                          src={item.image_url}
+                          src={normalizeGoogleDriveImageUrl(item.image_url, 300)}
                           alt={item.judul}
                           fill
                           unoptimized

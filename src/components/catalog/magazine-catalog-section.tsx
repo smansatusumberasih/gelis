@@ -15,7 +15,10 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useDebounce } from "@/lib/hooks/use-debounce";
-import { formatTanggalIndonesia } from "@/lib/utils/pdf-url";
+import {
+  formatTanggalIndonesia,
+  normalizeGoogleDriveImageUrl,
+} from "@/lib/utils/pdf-url";
 import type { Majalah } from "@/types/database";
 
 const PAGE_SIZE = 20;
@@ -170,7 +173,7 @@ export function MagazineCatalogSection() {
               >
                 <div className="relative aspect-[3/4] w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
                   <Image
-                    src={item.image_url}
+                    src={normalizeGoogleDriveImageUrl(item.image_url, 600)}
                     alt={`Majalah ${item.judul}`}
                     fill
                     unoptimized
@@ -291,7 +294,7 @@ export function MagazineCatalogSection() {
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={activeMagazine.image_url}
+                src={normalizeGoogleDriveImageUrl(activeMagazine.image_url, 1400)}
                 alt={`Flyer ${activeMagazine.judul}`}
                 onClick={() => setZoomed((z) => !z)}
                 className={`cursor-zoom-in rounded-xl bg-white shadow-2xl transition-all ${
