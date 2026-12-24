@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import {
   BookMarked,
@@ -33,11 +32,10 @@ async function KatalogContent() {
   let favoriteBooks: BukuKatalogItem[] = [];
   let latestJurnals: JurnalLiterasi[] = [];
   let totalJurnal = 0;
-  let isLoggedIn = false;
 
   try {
     const supabase = await createServerSupabaseClient();
-    const [catalogRes, kategoriRes, favRes, jurnalRes, userRes] =
+    const [catalogRes, kategoriRes, favRes, jurnalRes] =
       await Promise.all([
         fetchBukuCatalog(supabase, { page: 1 }),
         fetchAllKategori(supabase),
@@ -57,7 +55,6 @@ async function KatalogContent() {
           .eq("status_verifikasi", "disetujui")
           .order("created_at", { ascending: false })
           .limit(3),
-        supabase.auth.getUser(),
       ]);
     initialItems = catalogRes.items;
     initialTotal = catalogRes.total;
@@ -65,7 +62,6 @@ async function KatalogContent() {
     favoriteBooks = (favRes.data as unknown as BukuKatalogItem[]) ?? [];
     latestJurnals = (jurnalRes.data as unknown as JurnalLiterasi[]) ?? [];
     totalJurnal = jurnalRes.count ?? 0;
-    isLoggedIn = Boolean(userRes.data.user);
   } catch {
     // Tetap render halaman dengan state kosong jika env Supabase belum diisi saat build/preview
   }
@@ -81,25 +77,6 @@ async function KatalogContent() {
               Sekolah dengan memudahkan akses koleksi bacaan dan berbagi resensi
               bagi seluruh warga sekolah.
             </p>
-            <div className="flex flex-wrap gap-2.5 pt-1">
-              <Link
-                href="/jurnal"
-                prefetch={false}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2 text-xs font-bold text-teal-800 shadow-xs hover:bg-teal-50"
-              >
-                <NotebookPen className="h-3.5 w-3.5" />
-                Baca Jurnal Siswa
-              </Link>
-              {!isLoggedIn && (
-                <Link
-                  href="/masuk"
-                  prefetch={false}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-4 py-2 text-xs font-semibold text-white backdrop-blur hover:bg-white/20"
-                >
-                  Masuk Anggota
-                </Link>
-              )}
-            </div>
           </div>
 
           <div className="grid grid-cols-3 gap-2.5">
