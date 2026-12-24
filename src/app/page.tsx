@@ -2,17 +2,11 @@ import { Suspense } from "react";
 import {
   BookMarked,
   BookOpen,
-  Flame,
   Layers,
   NotebookPen,
 } from "lucide-react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import {
-  BUKU_KATALOG_COLUMNS,
-  fetchAllKategori,
-  fetchBukuCatalog,
-} from "@/lib/queries/catalog";
-import { BookCard } from "@/components/catalog/book-card";
+import { fetchAllKategori, fetchBukuCatalog } from "@/lib/queries/catalog";
 import { CatalogClient } from "@/components/catalog/catalog-client";
 import { CatalogSkeleton } from "@/components/catalog/catalog-skeleton";
 import { LatestJournals } from "@/components/catalog/latest-journals";
@@ -29,7 +23,7 @@ async function KatalogContent() {
   let initialItems: BukuKatalogItem[] = [];
   let initialTotal = 0;
   let initialKategori: Kategori[] = [];
-  let favoriteBooks: BukuKatalogItem[] = [];
+  let favoriteIds: string[] = [];
   let latestJurnals: JurnalLiterasi[] = [];
   let totalJurnal = 0;
 
@@ -41,7 +35,7 @@ async function KatalogContent() {
         fetchAllKategori(supabase),
         supabase
           .from("buku")
-          .select(BUKU_KATALOG_COLUMNS)
+          .select("id")
           .eq("status", "tersedia")
           .gt("total_dibaca", 0)
           .order("total_dibaca", { ascending: false })
@@ -59,7 +53,9 @@ async function KatalogContent() {
     initialItems = catalogRes.items;
     initialTotal = catalogRes.total;
     initialKategori = kategoriRes;
-    favoriteBooks = (favRes.data as unknown as BukuKatalogItem[]) ?? [];
+    favoriteIds = ((favRes.data as { id: string }[] | null) ?? []).map(
+      (b) => b.id
+    );
     latestJurnals = (jurnalRes.data as unknown as JurnalLiterasi[]) ?? [];
     totalJurnal = jurnalRes.count ?? 0;
   } catch {
@@ -102,30 +98,11 @@ async function KatalogContent() {
 
       <QuickResumeBanner />
 
-      {favoriteBooks.length > 0 && (
-        <section className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-slate-100">
-              <Flame className="h-5 w-5 text-amber-500" />
-              Buku Favorit &amp; Sering Dibaca
-            </h2>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              Berdasarkan jumlah pembaca terbanyak
-            </span>
-          </div>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-            {favoriteBooks.map((book) => (
-              <BookCard key={book.id} buku={book} isFavorite />
-            ))}
-          </div>
-        </section>
-      )}
-
       <CatalogClient
         initialItems={initialItems}
         initialTotal={initialTotal}
         initialKategori={initialKategori}
-        favoriteIds={favoriteBooks.map((b) => b.id)}
+        favoriteIds={favoriteIds}
       />
       <LatestJournals items={latestJurnals} />
     </div>

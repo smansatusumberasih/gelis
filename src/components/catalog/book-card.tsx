@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { BookOpen, Eye, FileText, Flame } from "lucide-react";
+import { BookOpen, Eye, FileText } from "lucide-react";
 import type { BukuKatalogItem } from "@/types/database";
 
 export function BookCard({
@@ -26,15 +26,16 @@ export function BookCard({
     >
       <div
         onContextMenu={(e) => e.preventDefault()}
-        className="book-stage relative aspect-[3/4] w-full select-none overflow-hidden bg-gradient-to-b from-slate-100 to-slate-200/70 p-3 sm:p-3.5 dark:from-slate-800/90 dark:to-slate-900"
+        className="book-stage relative flex aspect-[3/4] w-full flex-col select-none overflow-hidden bg-gradient-to-b from-slate-100 to-slate-200/70 px-3 pt-1.5 pb-3 sm:px-3.5 sm:pb-3.5 dark:from-slate-800/90 dark:to-slate-900"
       >
-        {isFavorite && (
-          <span className="absolute top-2.5 right-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs">
-            <Flame className="h-3 w-3" />
-            Favorit
-          </span>
-        )}
-        <div className="book-3d h-full w-full">
+        <div className="mb-1 flex h-3.5 w-full shrink-0 items-center justify-end">
+          {isFavorite && (
+            <span className="text-[10px] font-semibold leading-none tracking-wide text-amber-600 dark:text-amber-400">
+              Favorit
+            </span>
+          )}
+        </div>
+        <div className="book-3d min-h-0 w-full flex-1">
           {/* Inner stacked pages revealed when the cover opens */}
           <div aria-hidden="true" className="book-pages" />
 
