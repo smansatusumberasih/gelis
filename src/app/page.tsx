@@ -152,11 +152,11 @@ async function BerandaContent() {
                     {title}
                   </h3>
                 </div>
-                <p className="mt-2.5 line-clamp-2 min-h-[2.75rem] flex-1 text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-slate-300">
+                <p className="mt-2.5 hidden line-clamp-2 min-h-[2.75rem] flex-1 text-xs leading-relaxed text-slate-600 sm:block sm:text-sm dark:text-slate-300">
                   {desc}
                 </p>
                 <span
-                  className={`mt-3 inline-flex items-center gap-1 text-xs font-semibold ${linkClass}`}
+                  className={`mt-3 hidden items-center gap-1 text-xs font-semibold sm:inline-flex ${linkClass}`}
                 >
                   Buka Koleksi
                   <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
