@@ -9,7 +9,6 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
-  CheckCircle2,
   Edit3,
   Loader2,
   Plus,
@@ -28,7 +27,6 @@ import {
   isMissingUrutanColumnError,
 } from "@/lib/queries/catalog";
 import { useDebounce } from "@/lib/hooks/use-debounce";
-import { formatTanggalIndonesia } from "@/lib/utils/pdf-url";
 import { normalizeUserRole } from "@/lib/utils/role";
 import { extractStoragePath } from "@/lib/utils/storage";
 import { useToast } from "@/components/providers/toast-provider";
@@ -52,6 +50,14 @@ const LiteracyStatsChart = dynamic(
   () =>
     import("@/components/admin/literacy-stats-chart").then(
       (m) => m.LiteracyStatsChart
+    ),
+  { ssr: false }
+);
+
+const JournalVerificationPanel = dynamic(
+  () =>
+    import("@/components/journal/journal-verification-panel").then(
+      (m) => m.JournalVerificationPanel
     ),
   { ssr: false }
 );
@@ -105,6 +111,7 @@ export default function AdminPage() {
   const { showToast } = useToast();
   const [authorized, setAuthorized] = useState<boolean | null>(null);
   const [currentRole, setCurrentRole] = useState<UserRole>("pustakawan");
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<AdminTab>("buku");
   const [bookSubTab, setBookSubTab] = useState<"elektronik" | "cetak">(
     "elektronik"
@@ -112,7 +119,7 @@ export default function AdminPage() {
   const [searchInput, setSearchInput] = useState("");
   const debouncedSearch = useDebounce(searchInput, 350);
   const [bookPage, setBookPage] = useState(1);
-  const [jurnalPage, setJurnalPage] = useState(1);
+  const [jurnalPage] = useState(1);
   const [kategoriList, setKategoriList] = useState<Kategori[]>([]);
   const [showModal, setShowModal] = useState(false);
   const [editingBook, setEditingBook] = useState<BukuDetail | null>(null);
@@ -170,6 +177,7 @@ export default function AdminPage() {
 
         if (role === "admin" || role === "pustakawan") {
           setCurrentRole(role);
+          setCurrentUserId(userId);
           setAuthorized(true);
         } else if (
           profileResult.status === "fulfilled" &&
@@ -226,7 +234,6 @@ export default function AdminPage() {
   const {
     data: recapData,
     mutate: mutateRecap,
-    isLoading: loadingRecap,
   } = useSWR(
     authorized && (activeTab === "rekap" || activeTab === "analitik")
       ? ["admin-rekap", jurnalPage]
@@ -451,35 +458,6 @@ export default function AdminPage() {
 
     showToast(`Buku "${judul}" berhasil dihapus.`, "success");
     mutateBooks();
-  }
-
-  async function handleApproveJurnal(id: string) {
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("jurnal_literasi")
-      .update({ status_verifikasi: "disetujui" })
-      .eq("id", id);
-    if (error) {
-      showToast("Gagal menyetujui jurnal: " + error.message, "error");
-      return;
-    }
-    showToast("Jurnal literasi disetujui!", "success");
-    mutateRecap();
-  }
-
-  async function handleDeleteJurnal(id: string) {
-    if (!window.confirm("Hapus resensi siswa ini secara permanen?")) return;
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("jurnal_literasi")
-      .delete()
-      .eq("id", id);
-    if (error) {
-      showToast("Gagal menghapus jurnal: " + error.message, "error");
-      return;
-    }
-    showToast("Jurnal literasi dihapus.", "info");
-    mutateRecap();
   }
 
   if (authorized === null) {
@@ -856,123 +834,11 @@ export default function AdminPage() {
             totalJurnalMenunggu={recapData?.totalMenunggu ?? 0}
           />
 
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
-                <tr>
-                  <th className="px-4 py-3">Siswa</th>
-                  <th className="px-4 py-3">Buku & Resensi</th>
-                  <th className="px-4 py-3">Tanggal</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Verifikasi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {loadingRecap ? (
-                  <tr>
-                    <td
-                      colSpan={5}
-                      className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400"
-                    >
-                      Memuat rekap literasi...
-                    </td>
-                  </tr>
-                ) : !recapData?.jurnals.length ? (
-                  <tr>
-                    <td
-                      colSpan={5}
-                      className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400"
-                    >
-                      Belum ada jurnal literasi masuk.
-                    </td>
-                  </tr>
-                ) : (
-                  recapData.jurnals.map((j) => (
-                    <tr key={j.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                      <td className="px-4 py-3">
-                        <p className="font-semibold text-slate-900 dark:text-slate-100">
-                          {j.profiles?.nama_lengkap || "Siswa"}
-                        </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                          {j.profiles?.kelas || "-"}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3">
-                        <p className="text-xs font-semibold text-teal-700 dark:text-teal-400">
-                          {j.buku?.judul || "Buku"}
-                        </p>
-                        <p className="font-medium text-slate-800 dark:text-slate-200">
-                          {j.judul_resensi}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
-                        {formatTanggalIndonesia(j.created_at)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                            j.status_verifikasi === "disetujui"
-                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                              : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-                          }`}
-                        >
-                          {j.status_verifikasi}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          {j.status_verifikasi !== "disetujui" && (
-                            <button
-                              type="button"
-                              onClick={() => handleApproveJurnal(j.id)}
-                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
-                            >
-                              <CheckCircle2 className="h-3.5 w-3.5" />
-                              Setujui
-                            </button>
-                          )}
-                          {isAdmin && (
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteJurnal(j.id)}
-                              title="Hapus resensi"
-                              className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {(recapData?.totalJurnals ?? 0) > CATALOG_PAGE_SIZE && (
-            <div className="flex justify-center gap-2">
-              <button
-                type="button"
-                disabled={jurnalPage <= 1}
-                onClick={() => setJurnalPage((p) => p - 1)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900"
-              >
-                Sebelumnya
-              </button>
-              <button
-                type="button"
-                disabled={
-                  jurnalPage * CATALOG_PAGE_SIZE >=
-                  (recapData?.totalJurnals ?? 0)
-                }
-                onClick={() => setJurnalPage((p) => p + 1)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900"
-              >
-                Berikutnya
-              </button>
-            </div>
-          )}
+          <JournalVerificationPanel
+            reviewerId={currentUserId}
+            canDelete={isAdmin}
+            onChanged={() => mutateRecap()}
+          />
         </section>
       )}
 

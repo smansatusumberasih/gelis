@@ -30,17 +30,25 @@ export function LatestJournals({ items }: { items: JurnalLiterasi[] }) {
             className="flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
           >
             <div className="flex items-start justify-between gap-2">
-              <Link
-                href={`/buku/${item.buku_id}`}
-                prefetch={false}
-                className="line-clamp-1 text-[11px] font-semibold text-teal-700 hover:underline dark:text-teal-400"
-              >
-                {item.buku?.judul || "Koleksi GELIS"}
-              </Link>
-              <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
-                {item.rating}
-              </span>
+              {item.buku_id ? (
+                <Link
+                  href={`/buku/${item.buku_id}`}
+                  prefetch={false}
+                  className="line-clamp-1 text-[11px] font-semibold text-teal-700 hover:underline dark:text-teal-400"
+                >
+                  {item.buku?.judul || "Koleksi GELIS"}
+                </Link>
+              ) : (
+                <span className="line-clamp-1 text-[11px] font-semibold text-teal-700 dark:text-teal-400">
+                  {item.manual_book_title || "Buku Cetak"}
+                </span>
+              )}
+              {item.rating ? (
+                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                  <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
+                  {item.rating}
+                </span>
+              ) : null}
             </div>
 
             <h3 className="mt-1 line-clamp-1 text-sm font-bold text-slate-900 dark:text-slate-100">

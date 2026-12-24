@@ -7,7 +7,8 @@ export type UserRole =
 export type BookStatus = "tersedia" | "arsip";
 export type PdfSource = "external" | "storage";
 export type ReadingStatus = "sedang_dibaca" | "selesai";
-export type VerificationStatus = "menunggu" | "disetujui";
+export type VerificationStatus = "menunggu" | "disetujui" | "revisi";
+export type JournalBookType = "digital" | "cetak";
 
 export interface Profile {
   id: string;
@@ -88,14 +89,29 @@ export interface BookmarkItem {
 export interface JurnalLiterasi {
   id: string;
   user_id: string;
-  buku_id: string;
+  buku_id: string | null;
+  manual_book_title?: string | null;
+  manual_book_author?: string | null;
+  book_type?: JournalBookType;
+  read_date?: string;
+  page_start?: number;
+  page_end?: number;
+  duration_minutes?: number | null;
+  reading_status?: ReadingStatus;
   judul_resensi: string;
   isi_resensi: string;
+  key_lesson?: string | null;
   kutipan_favorit: string | null;
-  rating: number;
+  quote_page?: number | null;
+  new_vocabulary?: string | null;
+  personal_reflection?: string | null;
+  rating: number | null;
   status_verifikasi: VerificationStatus;
+  reviewer_id?: string | null;
   catatan_guru: string | null;
+  verified_at?: string | null;
   created_at: string;
+  updated_at?: string;
   profiles?: {
     nama_lengkap: string;
     kelas: string | null;

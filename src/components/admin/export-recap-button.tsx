@@ -18,7 +18,7 @@ export function ExportRecapButton({ totalCount }: { totalCount: number }) {
       const { data, error } = await supabase
         .from("jurnal_literasi")
         .select(
-          "id, judul_resensi, rating, status_verifikasi, created_at, profiles:user_id(nama_lengkap, kelas), buku:buku_id(judul)"
+          "id, manual_book_title, book_type, read_date, page_start, page_end, duration_minutes, reading_status, judul_resensi, key_lesson, rating, status_verifikasi, catatan_guru, created_at, profiles:user_id(nama_lengkap, kelas), buku:buku_id(judul)"
         )
         .order("created_at", { ascending: false })
         .limit(5000);
@@ -33,13 +33,25 @@ export function ExportRecapButton({ totalCount }: { totalCount: number }) {
 
       const formatted = rows.map((r, idx) => ({
         No: idx + 1,
-        Tanggal: formatTanggalIndonesia(r.created_at),
+        "Tanggal Baca": r.read_date || formatTanggalIndonesia(r.created_at),
         "Nama Siswa": r.profiles?.nama_lengkap || "-",
         Kelas: r.profiles?.kelas || "-",
-        "Judul Buku": r.buku?.judul || "-",
+        "Judul Buku": r.buku?.judul || r.manual_book_title || "-",
+        Jenis: r.book_type === "cetak" ? "Cetak" : "Digital",
+        Halaman: `${r.page_start ?? 1}-${r.page_end ?? 1}`,
+        "Durasi (Menit)": r.duration_minutes ?? "-",
+        "Status Baca":
+          r.reading_status === "selesai" ? "Selesai" : "Sedang Dibaca",
         "Judul Resensi": r.judul_resensi,
-        Rating: r.rating,
-        Status: r.status_verifikasi,
+        "Pesan Moral / Wawasan": r.key_lesson || "-",
+        Rating: r.rating ?? "-",
+        Status:
+          r.status_verifikasi === "disetujui"
+            ? "Terverifikasi"
+            : r.status_verifikasi === "revisi"
+              ? "Perlu Revisi"
+              : "Menunggu",
+        "Catatan Guru": r.catatan_guru || "-",
       }));
 
       const XLSX = await import("xlsx");

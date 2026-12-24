@@ -10,6 +10,7 @@ import {
   Loader2,
   Maximize2,
   Minimize2,
+  NotebookPen,
   Save,
   X,
   ZoomIn,
@@ -22,10 +23,13 @@ import {
 } from "@/lib/cache/reading-progress-local";
 import { normalizePdfViewerUrl } from "@/lib/utils/pdf-url";
 import { useToast } from "@/components/providers/toast-provider";
+import { ReadingJournalForm } from "@/components/journal/reading-journal-form";
+import type { JurnalLiterasi } from "@/types/database";
 
 interface PdfReaderProps {
   bukuId: string;
   judul: string;
+  penulis?: string;
   pdfUrl: string;
   totalHalamanDefault: number;
   userId: string | null;
@@ -33,11 +37,13 @@ interface PdfReaderProps {
   initialPage: number;
   initialStatus?: "sedang_dibaca" | "selesai" | null;
   onClose: () => void;
+  onJournalSaved?: (saved: JurnalLiterasi) => void;
 }
 
 export function PdfReader({
   bukuId,
   judul,
+  penulis = "",
   pdfUrl,
   totalHalamanDefault,
   userId,
@@ -45,6 +51,7 @@ export function PdfReader({
   initialPage,
   initialStatus = null,
   onClose,
+  onJournalSaved,
 }: PdfReaderProps) {
   const { showToast } = useToast();
   const { mutate: globalMutate } = useSWRConfig();
@@ -87,6 +94,7 @@ export function PdfReader({
       : `${activeBaseUrl}#page=${halaman}&zoom=${zoom}&${toolbarParam}`;
 
   const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
+  const [showJournalModal, setShowJournalModal] = useState(false);
   const iframeLoading = Boolean(viewerSrc) && loadedUrl !== activeBaseUrl;
 
   useEffect(() => {
@@ -340,6 +348,15 @@ export function PdfReader({
               <>
                 <button
                   type="button"
+                  onClick={() => setShowJournalModal(true)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-amber-500"
+                  title="Tulis jurnal literasi untuk buku ini"
+                >
+                  <NotebookPen className="h-3.5 w-3.5" />
+                  Jurnal
+                </button>
+                <button
+                  type="button"
                   onClick={async () => {
                     await syncToSupabase(halaman);
                     showToast(`Progres halaman ${halaman} tersimpan.`, "success");
@@ -513,6 +530,46 @@ export function PdfReader({
           </div>
         )}
       </div>
+
+      {showJournalModal && userId && !isAdmin && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+          <div className="max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl dark:border dark:border-slate-800 dark:bg-slate-900">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-slate-100">
+                <NotebookPen className="h-4 w-4 text-teal-700 dark:text-teal-400" />
+                Tulis Jurnal Bacaan
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowJournalModal(false)}
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                aria-label="Tutup form jurnal"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <ReadingJournalForm
+              userId={userId}
+              compact
+              prefilledBook={{
+                id: bukuId,
+                judul,
+                penulis,
+                bookType: "digital",
+                totalHalaman,
+              }}
+              defaultPageStart={1}
+              defaultPageEnd={halaman}
+              defaultReadingStatus={isLastPage ? "selesai" : "sedang_dibaca"}
+              onCancel={() => setShowJournalModal(false)}
+              onSaved={(saved) => {
+                onJournalSaved?.(saved);
+                setShowJournalModal(false);
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
