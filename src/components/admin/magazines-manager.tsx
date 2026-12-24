@@ -1,0 +1,572 @@
+"use client";
+
+import Image from "next/image";
+import { useState } from "react";
+import useSWR from "swr";
+import {
+  AlertTriangle,
+  Edit3,
+  Loader2,
+  Newspaper,
+  Plus,
+  Search,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import { useDebounce } from "@/lib/hooks/use-debounce";
+import { useToast } from "@/components/providers/toast-provider";
+import { formatTanggalIndonesia } from "@/lib/utils/pdf-url";
+import {
+  extractStoragePath,
+  uploadCompressedMagazineImage,
+} from "@/lib/utils/storage";
+import type { BookStatus, Majalah } from "@/types/database";
+
+const PAGE_SIZE = 20;
+const MAJALAH_COLUMNS =
+  "id, judul, edisi, deskripsi, kategori, image_url, tanggal_terbit, status, urutan, created_at";
+
+function isMissingMajalahTableError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const err = error as { code?: unknown; message?: unknown };
+  const code = typeof err.code === "string" ? err.code : "";
+  const msg = typeof err.message === "string" ? err.message.toLowerCase() : "";
+  return code === "42P01" || code === "PGRST205" || msg.includes("majalah");
+}
+
+function formatKb(bytes: number): string {
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+export function MagazinesManager() {
+  const { showToast } = useToast();
+  const [searchInput, setSearchInput] = useState("");
+  const debouncedSearch = useDebounce(searchInput, 300);
+  const [page, setPage] = useState(1);
+
+  const [showForm, setShowForm] = useState(false);
+  const [editingItem, setEditingItem] = useState<Majalah | null>(null);
+  const [judul, setJudul] = useState("");
+  const [edisi, setEdisi] = useState("");
+  const [kategori, setKategori] = useState("");
+  const [deskripsi, setDeskripsi] = useState("");
+  const [tanggalTerbit, setTanggalTerbit] = useState(() =>
+    new Date().toISOString().slice(0, 10)
+  );
+  const [status, setStatus] = useState<BookStatus>("tersedia");
+  const [urutan, setUrutan] = useState("0");
+  const [imageUrl, setImageUrl] = useState("");
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const { data, isLoading, error, mutate } = useSWR(
+    ["admin-majalah", page, debouncedSearch],
+    async () => {
+      const supabase = createClient();
+      const from = (page - 1) * PAGE_SIZE;
+      const to = from + PAGE_SIZE - 1;
+
+      let query = supabase
+        .from("majalah")
+        .select(MAJALAH_COLUMNS, { count: "exact" })
+        .order("urutan", { ascending: true })
+        .order("tanggal_terbit", { ascending: false })
+        .order("created_at", { ascending: false })
+        .range(from, to);
+
+      const trimmed = debouncedSearch.trim();
+      if (trimmed) {
+        const escaped = trimmed
+          .replace(/[(),]/g, " ")
+          .replace(/[%_]/g, "\\$&")
+          .trim();
+        if (escaped) {
+          query = query.or(
+            `judul.ilike.%${escaped}%,edisi.ilike.%${escaped}%,kategori.ilike.%${escaped}%`
+          );
+        }
+      }
+
+      const { data: rows, count, error: qErr } = await query;
+      if (qErr) throw qErr;
+      return {
+        items: (rows as unknown as Majalah[]) ?? [],
+        total: count ?? 0,
+      };
+    },
+    { revalidateOnFocus: false, revalidateOnReconnect: false }
+  );
+
+  function resetForm() {
+    setEditingItem(null);
+    setJudul("");
+    setEdisi("");
+    setKategori("");
+    setDeskripsi("");
+    setTanggalTerbit(new Date().toISOString().slice(0, 10));
+    setStatus("tersedia");
+    setUrutan("0");
+    setImageUrl("");
+    setImageFile(null);
+  }
+
+  function openCreate() {
+    resetForm();
+    setShowForm(true);
+  }
+
+  function openEdit(item: Majalah) {
+    setEditingItem(item);
+    setJudul(item.judul);
+    setEdisi(item.edisi ?? "");
+    setKategori(item.kategori ?? "");
+    setDeskripsi(item.deskripsi ?? "");
+    setTanggalTerbit(item.tanggal_terbit);
+    setStatus(item.status);
+    setUrutan(String(item.urutan ?? 0));
+    setImageUrl(item.image_url);
+    setImageFile(null);
+    setShowForm(true);
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!judul.trim()) {
+      showToast("Judul majalah wajib diisi.", "error");
+      return;
+    }
+    if (!imageFile && !imageUrl.trim()) {
+      showToast(
+        "Unggah gambar flyer majalah atau masukkan tautan gambar.",
+        "error"
+      );
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const supabase = createClient();
+      let finalImageUrl = imageUrl.trim();
+      let sizeNote = "";
+
+      if (imageFile) {
+        const res = await uploadCompressedMagazineImage(supabase, imageFile);
+        finalImageUrl = res.publicUrl;
+        sizeNote = ` (WebP hemat: ${formatKb(imageFile.size)} → ${formatKb(res.compressedBytes)})`;
+
+        // Bersihkan gambar lama di Storage saat mengganti flyer
+        if (editingItem?.image_url) {
+          const oldPath = extractStoragePath(editingItem.image_url, "covers");
+          if (oldPath) {
+            await supabase.storage.from("covers").remove([oldPath]);
+          }
+        }
+      }
+
+      const payload = {
+        judul: judul.trim(),
+        edisi: edisi.trim() || null,
+        kategori: kategori.trim() || null,
+        deskripsi: deskripsi.trim() || null,
+        tanggal_terbit: tanggalTerbit,
+        status,
+        urutan: Number.isFinite(Number(urutan))
+          ? Math.trunc(Number(urutan))
+          : 0,
+        image_url: finalImageUrl,
+      };
+
+      if (editingItem) {
+        const { error: uErr } = await supabase
+          .from("majalah")
+          .update(payload)
+          .eq("id", editingItem.id);
+        if (uErr) throw uErr;
+        showToast(`Majalah diperbarui${sizeNote}.`, "success");
+      } else {
+        const { error: iErr } = await supabase.from("majalah").insert(payload);
+        if (iErr) throw iErr;
+        showToast(`Majalah berhasil diterbitkan${sizeNote}.`, "success");
+      }
+
+      setShowForm(false);
+      resetForm();
+      await mutate();
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Gagal menyimpan majalah.",
+        "error"
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete(item: Majalah) {
+    if (!window.confirm(`Hapus majalah "${item.judul}" secara permanen?`)) {
+      return;
+    }
+    const supabase = createClient();
+    const { error: dErr } = await supabase
+      .from("majalah")
+      .delete()
+      .eq("id", item.id);
+    if (dErr) {
+      showToast("Gagal menghapus majalah: " + dErr.message, "error");
+      return;
+    }
+
+    const storagePath = extractStoragePath(item.image_url, "covers");
+    if (storagePath) {
+      await supabase.storage.from("covers").remove([storagePath]);
+    }
+
+    showToast(`Majalah "${item.judul}" dihapus.`, "success");
+    await mutate();
+  }
+
+  const items = data?.items ?? [];
+  const total = data?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const missingTable = error ? isMissingMajalahTableError(error) : false;
+
+  return (
+    <div className="space-y-4">
+      {missingTable && (
+        <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div>
+            Tabel <code>majalah</code> belum tersedia di Supabase. Jalankan{" "}
+            <code>supabase/upgrade_majalah.sql</code> pada SQL Editor Supabase
+            terlebih dahulu.
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative flex-1 max-w-md">
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            value={searchInput}
+            onChange={(e) => {
+              setSearchInput(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Cari judul, edisi, atau kategori majalah..."
+            className="w-full rounded-xl border border-slate-200 bg-white py-2 pr-4 pl-10 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={openCreate}
+          className="inline-flex items-center gap-1.5 self-start rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 sm:self-auto"
+        >
+          <Plus className="h-4 w-4" />
+          Tambah Majalah
+        </button>
+      </div>
+
+      <p className="text-xs text-slate-500 dark:text-slate-400">
+        Gambar flyer majalah 1 halaman otomatis dikompres ke{" "}
+        <strong>WebP (maks 1080px, kualitas 74%)</strong> di browser sebelum
+        diunggah agar tetap tajam namun sangat hemat kuota Storage &amp; Egress.
+        Anda juga bisa memakai tautan gambar eksternal.
+      </p>
+
+      {showForm && (
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+        >
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              {editingItem ? "Edit Majalah" : "Unggah Majalah Baru"}
+            </h3>
+            <button
+              type="button"
+              onClick={() => {
+                setShowForm(false);
+                resetForm();
+              }}
+              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Judul Majalah *
+              </label>
+              <input
+                type="text"
+                required
+                value={judul}
+                onChange={(e) => setJudul(e.target.value)}
+                placeholder="Contoh: Buletin Literasi Smansasih"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Edisi (Opsional)
+              </label>
+              <input
+                type="text"
+                value={edisi}
+                onChange={(e) => setEdisi(e.target.value)}
+                placeholder="Contoh: Edisi 01 / Januari 2027"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-4">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Kategori
+              </label>
+              <input
+                type="text"
+                value={kategori}
+                onChange={(e) => setKategori(e.target.value)}
+                placeholder="Literasi / Karya Siswa"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Tanggal Terbit
+              </label>
+              <input
+                type="date"
+                value={tanggalTerbit}
+                onChange={(e) => setTanggalTerbit(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Urutan Tampil
+              </label>
+              <input
+                type="number"
+                value={urutan}
+                onChange={(e) => setUrutan(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Status
+              </label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as BookStatus)}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              >
+                <option value="tersedia">Tersedia (Publik)</option>
+                <option value="arsip">Arsip</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/60">
+            <label className="mb-2 block text-xs font-bold text-slate-800 dark:text-slate-200">
+              Gambar Flyer Majalah (1 Halaman) *
+            </label>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                <Upload className="h-3.5 w-3.5" />
+                {imageFile ? imageFile.name : "Pilih Gambar Flyer"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
+                  className="hidden"
+                />
+              </label>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                atau URL gambar eksternal:
+              </span>
+              <input
+                type="url"
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                placeholder="https://..."
+                className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              Deskripsi Singkat (Opsional)
+            </label>
+            <textarea
+              rows={2}
+              value={deskripsi}
+              onChange={(e) => setDeskripsi(e.target.value)}
+              placeholder="Ringkasan topik edisi majalah ini..."
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setShowForm(false);
+                resetForm();
+              }}
+              className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-5 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+            >
+              {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {editingItem ? "Simpan Perubahan" : "Terbitkan Majalah"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
+            <tr>
+              <th className="px-4 py-3">Majalah</th>
+              <th className="px-4 py-3">Edisi &amp; Kategori</th>
+              <th className="px-4 py-3">Terbit</th>
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3 text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {isLoading ? (
+              <tr>
+                <td
+                  colSpan={5}
+                  className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400"
+                >
+                  Memuat daftar majalah...
+                </td>
+              </tr>
+            ) : !items.length ? (
+              <tr>
+                <td
+                  colSpan={5}
+                  className="px-4 py-10 text-center text-xs text-slate-500 dark:text-slate-400"
+                >
+                  <Newspaper className="mx-auto mb-2 h-8 w-8 text-slate-300 dark:text-slate-600" />
+                  Belum ada majalah yang diunggah.
+                </td>
+              </tr>
+            ) : (
+              items.map((item) => (
+                <tr
+                  key={item.id}
+                  className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                >
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <div className="relative h-14 w-11 shrink-0 overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800">
+                        <Image
+                          src={item.image_url}
+                          alt={item.judul}
+                          fill
+                          unoptimized
+                          loading="lazy"
+                          decoding="async"
+                          className="object-cover"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-slate-900 dark:text-slate-100">
+                          {item.judul}
+                        </p>
+                        <p className="text-[11px] text-slate-400">
+                          Urutan: {item.urutan}
+                        </p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
+                    <p>{item.edisi || "-"}</p>
+                    <p className="text-[11px] text-slate-400">
+                      {item.kategori || "Umum"}
+                    </p>
+                  </td>
+                  <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
+                    {formatTanggalIndonesia(item.tanggal_terbit)}
+                  </td>
+                  <td className="px-4 py-3">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        item.status === "tersedia"
+                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                          : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                      }`}
+                    >
+                      {item.status}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(item)}
+                        title="Edit majalah"
+                        className="rounded-lg p-1.5 text-sky-600 hover:bg-sky-50 dark:text-sky-400 dark:hover:bg-sky-950"
+                      >
+                        <Edit3 className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(item)}
+                        title="Hapus majalah"
+                        className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {totalPages > 1 && (
+        <div className="flex justify-center gap-2">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => p - 1)}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900"
+          >
+            Sebelumnya
+          </button>
+          <button
+            type="button"
+            disabled={page >= totalPages}
+            onClick={() => setPage((p) => p + 1)}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900"
+          >
+            Berikutnya
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

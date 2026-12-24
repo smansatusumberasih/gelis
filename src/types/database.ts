@@ -186,3 +186,16 @@ export interface SirkulasiFisik {
   catatan: string | null;
   created_at: string;
 }
+
+export interface Majalah {
+  id: string;
+  judul: string;
+  edisi: string | null;
+  deskripsi: string | null;
+  kategori: string | null;
+  image_url: string;
+  tanggal_terbit: string;
+  status: BookStatus;
+  urutan: number;
+  created_at: string;
+}

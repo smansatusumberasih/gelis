@@ -2,7 +2,14 @@
 
 import { useEffect, useState } from "react";
 import useSWR from "swr";
-import { BookCopy, BookOpen, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import {
+  BookCopy,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  Newspaper,
+  Search,
+} from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
   CATALOG_PAGE_SIZE,
@@ -15,6 +22,7 @@ import type { BukuKatalogItem, Kategori } from "@/types/database";
 import { BookCard } from "./book-card";
 import { CatalogSkeleton } from "./catalog-skeleton";
 import { PhysicalCatalogSection } from "./physical-catalog-section";
+import { MagazineCatalogSection } from "./magazine-catalog-section";
 
 interface CatalogClientProps {
   initialItems: BukuKatalogItem[];
@@ -30,7 +38,7 @@ export function CatalogClient({
   favoriteIds = [],
 }: CatalogClientProps) {
   const favoriteSet = new Set(favoriteIds);
-  const [catalogMode, setCatalogMode] = useState<"digital" | "fisik">("digital");
+  const [catalogMode, setCatalogMode] = useState<"digital" | "fisik" | "majalah">("digital");
   const [searchInput, setSearchInput] = useState("");
   const debouncedSearch = useDebounce(searchInput, 350);
   const [selectedKategori, setSelectedKategori] = useState("semua");
@@ -118,7 +126,7 @@ export function CatalogClient({
             }`}
           >
             <BookOpen className="h-3.5 w-3.5" />
-            Buku Elektronik
+            Buku Digital
           </button>
           <button
             type="button"
@@ -132,11 +140,25 @@ export function CatalogClient({
             <BookCopy className="h-3.5 w-3.5" />
             Buku Cetak
           </button>
+          <button
+            type="button"
+            onClick={() => setCatalogMode("majalah")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 transition-colors ${
+              catalogMode === "majalah"
+                ? "bg-white text-teal-800 shadow-xs dark:bg-slate-900 dark:text-teal-400"
+                : "text-slate-600 dark:text-slate-300"
+            }`}
+          >
+            <Newspaper className="h-3.5 w-3.5" />
+            Majalah
+          </button>
         </div>
       </div>
 
       {catalogMode === "fisik" ? (
         <PhysicalCatalogSection />
+      ) : catalogMode === "majalah" ? (
+        <MagazineCatalogSection />
       ) : (
         <>
           {/* Bar Pencarian & Filter */}

@@ -98,6 +98,14 @@ const PhysicalBooksManager = dynamic(
   { ssr: false }
 );
 
+const MagazinesManager = dynamic(
+  () =>
+    import("@/components/admin/magazines-manager").then(
+      (m) => m.MagazinesManager
+    ),
+  { ssr: false }
+);
+
 type AdminTab =
   | "buku"
   | "rekap"
@@ -113,7 +121,7 @@ export default function AdminPage() {
   const [currentRole, setCurrentRole] = useState<UserRole>("pustakawan");
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<AdminTab>("buku");
-  const [bookSubTab, setBookSubTab] = useState<"elektronik" | "cetak">(
+  const [bookSubTab, setBookSubTab] = useState<"elektronik" | "cetak" | "majalah">(
     "elektronik"
   );
   const [searchInput, setSearchInput] = useState("");
@@ -549,7 +557,7 @@ export default function AdminPage() {
                   : "text-slate-600 dark:text-slate-300"
               }`}
             >
-              Koleksi Buku Elektronik
+              Koleksi Buku Digital
             </button>
             <button
               type="button"
@@ -562,10 +570,23 @@ export default function AdminPage() {
             >
               Koleksi Buku Cetak
             </button>
+            <button
+              type="button"
+              onClick={() => setBookSubTab("majalah")}
+              className={`rounded-lg px-3.5 py-2 ${
+                bookSubTab === "majalah"
+                  ? "bg-white text-teal-800 shadow-xs dark:bg-slate-900 dark:text-teal-400"
+                  : "text-slate-600 dark:text-slate-300"
+              }`}
+            >
+              Koleksi Majalah
+            </button>
           </div>
 
           {bookSubTab === "cetak" ? (
             <PhysicalBooksManager />
+          ) : bookSubTab === "majalah" ? (
+            <MagazinesManager />
           ) : (
             <>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

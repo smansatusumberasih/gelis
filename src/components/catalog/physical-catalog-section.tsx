@@ -137,7 +137,7 @@ export function PhysicalCatalogSection() {
     }
     if (
       !window.confirm(
-        `Ajukan peminjaman buku cetak "${book.judul}"?\n\nPeminjaman buku fisik harus diverifikasi terlebih dahulu secara langsung di ruang perpustakaan sekolah oleh admin atau pustakawan.`
+        `Ajukan peminjaman buku cetak "${book.judul}"?\n\nPeminjaman buku cetak harus diverifikasi terlebih dahulu secara langsung di ruang perpustakaan sekolah oleh admin atau pustakawan.`
       )
     ) {
       return;
@@ -164,7 +164,7 @@ export function PhysicalCatalogSection() {
       ]);
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : "Gagal mengajukan peminjaman buku fisik.",
+        err instanceof Error ? err.message : "Gagal mengajukan peminjaman buku cetak.",
         "error"
       );
     } finally {
@@ -193,7 +193,7 @@ export function PhysicalCatalogSection() {
                 setPage(1);
               }}
               placeholder="Cari judul buku cetak, kode inventaris, penulis, atau lokasi rak..."
-              aria-label="Cari buku fisik perpustakaan"
+              aria-label="Cari buku cetak perpustakaan"
               className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-4 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             />
           </div>
@@ -204,7 +204,7 @@ export function PhysicalCatalogSection() {
               setAvailabilityFilter(e.target.value as "semua" | "tersedia");
               setPage(1);
             }}
-            aria-label="Filter ketersediaan buku fisik"
+            aria-label="Filter ketersediaan buku cetak"
             className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700 focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
             <option value="semua">Semua Status Stok</option>
@@ -213,7 +213,7 @@ export function PhysicalCatalogSection() {
         </div>
 
         <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-          Berbeda dengan buku elektronik, peminjaman buku cetak harus{" "}
+          Berbeda dengan buku digital, peminjaman buku cetak harus{" "}
           <strong>diverifikasi secara langsung di ruang perpustakaan sekolah</strong>{" "}
           oleh admin atau pustakawan sebelum buku dapat dibawa pulang.
         </p>
@@ -231,16 +231,16 @@ export function PhysicalCatalogSection() {
       ) : error ? (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
           {isMissingBukuFisikError(error)
-            ? "Katalog buku fisik sedang disiapkan oleh administrator."
-            : "Gagal memuat daftar ketersediaan buku fisik."}
+            ? "Katalog buku cetak sedang disiapkan oleh administrator."
+            : "Gagal memuat daftar ketersediaan buku cetak."}
         </div>
       ) : items.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center dark:border-slate-700 dark:bg-slate-900">
           <BookCopy className="mb-3 h-10 w-10 text-slate-300 dark:text-slate-600" />
           <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
             {availabilityFilter === "tersedia"
-              ? "Tidak ada buku fisik tersedia yang sesuai pencarian."
-              : "Belum ada data buku fisik yang terdaftar."}
+              ? "Tidak ada buku cetak tersedia yang sesuai pencarian."
+              : "Belum ada data buku cetak yang terdaftar."}
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Coba ubah kata kunci atau pilih filter status stok lainnya.
@@ -251,7 +251,7 @@ export function PhysicalCatalogSection() {
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
             <span>
               Menampilkan <strong>{items.length}</strong> dari{" "}
-              <strong>{total}</strong> judul buku fisik
+              <strong>{total}</strong> judul buku cetak
             </span>
             {totalPages > 1 && (
               <span>

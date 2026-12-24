@@ -245,7 +245,7 @@ export function PhysicalBooksManager({
           ? "Tabel buku_fisik belum tersedia. Jalankan supabase/upgrade_buku_fisik.sql di SQL Editor Supabase."
           : err instanceof Error
             ? err.message
-            : "Gagal menyimpan data buku fisik.",
+            : "Gagal menyimpan data buku cetak.",
         "error"
       );
     } finally {
@@ -254,7 +254,7 @@ export function PhysicalBooksManager({
   }
 
   async function handleDelete(book: BukuFisik) {
-    if (!window.confirm(`Hapus buku fisik "${book.judul}" dari daftar?`)) {
+    if (!window.confirm(`Hapus buku cetak "${book.judul}" dari daftar?`)) {
       return;
     }
     const supabase = createClient();
@@ -263,7 +263,7 @@ export function PhysicalBooksManager({
       .delete()
       .eq("id", book.id);
     if (delErr) {
-      showToast("Gagal menghapus buku fisik: " + delErr.message, "error");
+      showToast("Gagal menghapus buku cetak: " + delErr.message, "error");
       return;
     }
 
@@ -272,7 +272,7 @@ export function PhysicalBooksManager({
       await supabase.storage.from("covers").remove([coverPath]);
     }
 
-    showToast(`"${book.judul}" dihapus dari daftar buku fisik.`, "info");
+    showToast(`"${book.judul}" dihapus dari daftar buku cetak.`, "info");
     await mutate();
     onBooksChanged?.();
   }
@@ -305,7 +305,7 @@ export function PhysicalBooksManager({
     const XLSX = await import("xlsx");
     const ws = XLSX.utils.json_to_sheet(sample);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Template Buku Fisik");
+    XLSX.utils.book_append_sheet(wb, ws, "Template Buku Cetak");
     XLSX.writeFile(wb, "template-buku-fisik-gelis.xlsx");
   }
 
@@ -377,7 +377,7 @@ export function PhysicalBooksManager({
       }
 
       showToast(
-        `Berhasil mengimpor ${totalInserted} data buku fisik.`,
+        `Berhasil mengimpor ${totalInserted} data buku cetak.`,
         "success"
       );
       setPage(1);
@@ -389,7 +389,7 @@ export function PhysicalBooksManager({
           ? "Tabel buku_fisik belum tersedia. Jalankan supabase/upgrade_buku_fisik.sql di SQL Editor Supabase."
           : err instanceof Error
             ? err.message
-            : "Gagal mengimpor berkas buku fisik.",
+            : "Gagal mengimpor berkas buku cetak.",
         "error"
       );
     } finally {
@@ -407,10 +407,10 @@ export function PhysicalBooksManager({
         <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
           <div>
-            <p className="font-bold">Tabel Data Buku Fisik Belum Diaktifkan</p>
+            <p className="font-bold">Tabel Data Buku Cetak Belum Diaktifkan</p>
             <p className="mt-0.5">
               Jalankan skrip <code>supabase/upgrade_buku_fisik.sql</code> di{" "}
-              <strong>SQL Editor Supabase</strong> agar daftar buku fisik dan
+              <strong>SQL Editor Supabase</strong> agar daftar buku cetak dan
               template impor Excel dapat digunakan.
             </p>
           </div>
@@ -499,7 +499,7 @@ export function PhysicalBooksManager({
               required
               value={judul}
               onChange={(e) => setJudul(e.target.value)}
-              placeholder="Judul Buku Fisik *"
+              placeholder="Judul Buku Cetak *"
               className="rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             />
             <input
@@ -678,7 +678,7 @@ export function PhysicalBooksManager({
             {isLoading ? (
               <tr>
                 <td colSpan={5} className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
-                  Memuat data buku fisik...
+                  Memuat data buku cetak...
                 </td>
               </tr>
             ) : !data?.items.length ? (
@@ -761,7 +761,7 @@ export function PhysicalBooksManager({
                       <button
                         type="button"
                         onClick={() => openEditForm(book)}
-                        title="Edit buku fisik"
+                        title="Edit buku cetak"
                         className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
                       >
                         <Edit3 className="h-4 w-4" />
@@ -769,7 +769,7 @@ export function PhysicalBooksManager({
                       <button
                         type="button"
                         onClick={() => handleDelete(book)}
-                        title="Hapus buku fisik"
+                        title="Hapus buku cetak"
                         className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950"
                       >
                         <Trash2 className="h-4 w-4" />

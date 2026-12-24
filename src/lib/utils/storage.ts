@@ -38,3 +38,32 @@ export async function uploadCompressedCover(
     .getPublicUrl(uploadCover.path);
   return pubCover.publicUrl;
 }
+
+/**
+ * Mengompres gambar flyer majalah 1 halaman di browser menjadi WebP
+ * (maks lebar 1080px, kualitas 74%) agar tetap tajam dibaca namun hemat
+ * kuota Storage & Egress Supabase.
+ */
+export async function uploadCompressedMagazineImage(
+  supabase: SupabaseClient,
+  file: File
+): Promise<{ publicUrl: string; compressedBytes: number }> {
+  const compressed = await compressCoverToWebP(file, 1080, 0.74);
+  const uniqueName = `majalah-${Date.now()}-${compressed.name.replace(/^cover-/, "")}`;
+  const { data: uploaded, error: uploadErr } = await supabase.storage
+    .from("covers")
+    .upload(uniqueName, compressed, {
+      cacheControl: "31536000",
+      contentType: "image/webp",
+      upsert: false,
+    });
+  if (uploadErr) throw uploadErr;
+
+  const { data: pub } = supabase.storage
+    .from("covers")
+    .getPublicUrl(uploaded.path);
+  return {
+    publicUrl: pub.publicUrl,
+    compressedBytes: compressed.size,
+  };
+}

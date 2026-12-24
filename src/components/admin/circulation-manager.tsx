@@ -260,7 +260,7 @@ export function CirculationManager({
     const isDigital = subTab === "elektronik";
     if (isDigital) {
       if (!selectedDigitalBook) {
-        showToast("Pilih judul dari daftar buku elektronik.", "error");
+        showToast("Pilih judul dari daftar buku digital.", "error");
         return;
       }
     } else {
@@ -301,7 +301,7 @@ export function CirculationManager({
       if (error) throw error;
       showToast(
         isDigital
-          ? "Peminjaman buku elektronik dicatat."
+          ? "Peminjaman buku digital dicatat."
           : "Peminjaman buku cetak dicatat.",
         "success"
       );
@@ -461,7 +461,7 @@ export function CirculationManager({
             }`}
           >
             <BookOpen className="h-3.5 w-3.5" />
-            Buku Elektronik ({digitalLoans.length})
+            Buku Digital ({digitalLoans.length})
           </button>
         </div>
 
@@ -474,7 +474,7 @@ export function CirculationManager({
           {showForm
             ? "Tutup Form"
             : isDigitalMode
-              ? "Catat Pinjam Buku Elektronik"
+              ? "Catat Pinjam Buku Digital"
               : "Catat Pinjam Buku Cetak"}
         </button>
       </div>
@@ -611,7 +611,7 @@ export function CirculationManager({
                     <BookCopy className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" />
                   )}
                   {isDigitalMode
-                    ? "Pilih Buku Elektronik *"
+                    ? "Pilih Buku Digital *"
                     : "Pilih Buku Cetak *"}
                 </label>
                 {!isDigitalMode && onOpenPrintCollection && (
@@ -655,7 +655,7 @@ export function CirculationManager({
                       Status: Tersedia & Siap Dipinjam
                     </span>
                     <span className="text-slate-600 dark:text-slate-300">
-                      Format: Buku Elektronik (Tanpa Batas Eksemplar)
+                      Format: Buku Digital (Tanpa Batas Eksemplar)
                     </span>
                   </div>
                 </div>
@@ -747,7 +747,7 @@ export function CirculationManager({
                       onChange={(e) => setBookSearch(e.target.value)}
                       placeholder={
                         isDigitalMode
-                          ? "Cari judul atau penulis buku elektronik..."
+                          ? "Cari judul atau penulis buku digital..."
                           : "Cari judul, kode inventaris, penulis, atau rak..."
                       }
                       className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pr-3 pl-8 text-xs focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
@@ -758,11 +758,11 @@ export function CirculationManager({
                     {isDigitalMode ? (
                       loadingDigitalBooks ? (
                         <p className="p-3 text-center text-[11px] text-slate-500 dark:text-slate-400">
-                          Memuat daftar buku elektronik...
+                          Memuat daftar buku digital...
                         </p>
                       ) : !digitalBookOptions?.length ? (
                         <p className="p-3 text-center text-[11px] text-slate-500 dark:text-slate-400">
-                          Buku elektronik tidak ditemukan.
+                          Buku digital tidak ditemukan.
                         </p>
                       ) : (
                         digitalBookOptions.map((b) => (
@@ -891,7 +891,7 @@ export function CirculationManager({
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
             <tr>
               <th className="px-4 py-3">
-                {isDigitalMode ? "Judul Buku Elektronik" : "Judul Buku Cetak"}
+                {isDigitalMode ? "Judul Buku Digital" : "Judul Buku Cetak"}
               </th>
               <th className="px-4 py-3">Peminjam</th>
               <th className="px-4 py-3">Jatuh Tempo</th>
@@ -916,7 +916,7 @@ export function CirculationManager({
                   className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400"
                 >
                   {isDigitalMode
-                    ? "Belum ada catatan peminjaman buku elektronik."
+                    ? "Belum ada catatan peminjaman buku digital."
                     : "Belum ada catatan peminjaman buku cetak."}
                 </td>
               </tr>
@@ -1052,7 +1052,7 @@ export function CirculationManager({
                 </p>
                 <p>
                   Data master buku ini belum terhubung ke Koleksi Buku Cetak
-                  atau Koleksi Buku Elektronik.
+                  atau Koleksi Buku Digital.
                 </p>
               </div>
             ) : inspectedBook.type === "elektronik" ? (

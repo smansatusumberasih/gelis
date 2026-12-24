@@ -361,7 +361,7 @@ export default function RakBukukuPage() {
                     <div className="min-w-0">
                       <div className="mb-1 flex flex-wrap items-center gap-2">
                         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                          {item.buku_id ? "Buku Elektronik" : "Buku Cetak"}
+                          {item.buku_id ? "Buku Digital" : "Buku Cetak"}
                         </span>
                       </div>
                       <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">

@@ -413,14 +413,14 @@ export function ReadingJournalForm({
           </p>
           <p className="text-slate-500 dark:text-slate-400">
             {prefilledBook.penulis} •{" "}
-            {bookType === "digital" ? "Buku Elektronik" : "Buku Cetak"}
+            {bookType === "digital" ? "Buku Digital" : "Buku Cetak"}
           </p>
         </div>
       ) : !editingJournal?.buku_id ? (
         <div className="grid gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 sm:grid-cols-2 dark:border-slate-800 dark:bg-slate-800/40">
           <div className="sm:col-span-2">
             <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-              Judul Buku (Luar Katalog / Buku Fisik) *
+              Judul Buku (Luar Katalog / Buku Cetak) *
             </label>
             <input
               type="text"
