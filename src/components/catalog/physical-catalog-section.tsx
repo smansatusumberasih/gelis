@@ -1,12 +1,15 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
-import useSWR from "swr";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import useSWR, { useSWRConfig } from "swr";
 import {
   BookCopy,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Loader2,
   MapPin,
   Search,
 } from "lucide-react";
@@ -17,10 +20,15 @@ import {
   isMissingBukuFisikError,
 } from "@/lib/queries/catalog";
 import { useDebounce } from "@/lib/hooks/use-debounce";
+import { normalizeUserRole } from "@/lib/utils/role";
+import { useToast } from "@/components/providers/toast-provider";
+import type { BukuFisik, UserRole } from "@/types/database";
 
 const PAGE_SIZE = 20;
 
 export function PhysicalCatalogSection() {
+  const { showToast } = useToast();
+  const { mutate: globalMutate } = useSWRConfig();
   const [searchInput, setSearchInput] = useState("");
   const debouncedSearch = useDebounce(searchInput, 300);
   const [availabilityFilter, setAvailabilityFilter] = useState<
@@ -28,7 +36,66 @@ export function PhysicalCatalogSection() {
   >("semua");
   const [page, setPage] = useState(1);
 
-  const { data, isLoading, error } = useSWR(
+  const [userId, setUserId] = useState<string | null>(null);
+  const [userRole, setUserRole] = useState<UserRole | null>(null);
+  const [borrowingId, setBorrowingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const supabase = createClient();
+
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!active || !user) return;
+      setUserId(user.id);
+      const { data: prof } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (active) {
+        setUserRole(normalizeUserRole(prof?.role) ?? null);
+      }
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+      if (!session?.user) {
+        setUserId(null);
+        setUserRole(null);
+      } else {
+        setUserId(session.user.id);
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  const { data: activeLoanIds, mutate: mutateActiveLoans } = useSWR(
+    userId ? ["my-active-physical-loans", userId] : null,
+    async () => {
+      const supabase = createClient();
+      const { data: rows } = await supabase
+        .from("sirkulasi_fisik")
+        .select("buku_fisik_id")
+        .eq("peminjam_id", userId!)
+        .neq("status", "kembali")
+        .not("buku_fisik_id", "is", null);
+
+      return new Set<string>(
+        (rows ?? [])
+          .map((r) => r.buku_fisik_id as string | null)
+          .filter((id): id is string => Boolean(id))
+      );
+    },
+    { dedupingInterval: 0, revalidateOnMount: true }
+  );
+
+  const { data, isLoading, error, mutate } = useSWR(
     ["katalog-buku-fisik", page, debouncedSearch, availabilityFilter],
     async () => {
       const supabase = createClient();
@@ -52,6 +119,55 @@ export function PhysicalCatalogSection() {
     },
     { revalidateOnFocus: false, revalidateOnReconnect: false }
   );
+
+  async function handleBorrowBook(book: BukuFisik) {
+    if (!userId) {
+      showToast("Silakan masuk terlebih dahulu untuk meminjam buku.", "info");
+      return;
+    }
+    if (userRole === "admin") {
+      showToast(
+        "Akun admin dapat mencatat peminjaman melalui panel Sirkulasi Buku.",
+        "info"
+      );
+      return;
+    }
+    if (
+      !window.confirm(
+        `Ajukan peminjaman buku cetak "${book.judul}" selama 7 hari?`
+      )
+    ) {
+      return;
+    }
+
+    setBorrowingId(book.id);
+    try {
+      const supabase = createClient();
+      const { error: rpcError } = await supabase.rpc("pinjam_buku_fisik", {
+        p_buku_fisik_id: book.id,
+      });
+      if (rpcError) {
+        throw new Error(rpcError.message);
+      }
+
+      showToast(
+        `Berhasil meminjam "${book.judul}". Cek status di Rak Buku.`,
+        "success"
+      );
+      await Promise.all([
+        mutate(),
+        mutateActiveLoans(),
+        globalMutate("rak-bukuku"),
+      ]);
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Gagal meminjam buku fisik.",
+        "error"
+      );
+    } finally {
+      setBorrowingId(null);
+    }
+  }
 
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
@@ -94,8 +210,8 @@ export function PhysicalCatalogSection() {
         </div>
 
         <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-          Cek ketersediaan stok buku cetak di perpustakaan sekolah sebelum
-          meminjam ke pustakawan.
+          Cek ketersediaan stok buku cetak di perpustakaan sekolah, lalu tekan{" "}
+          <strong>Pinjam Buku</strong> untuk mencatat peminjaman (7 hari).
         </p>
       </div>
 
@@ -145,6 +261,8 @@ export function PhysicalCatalogSection() {
               const available = getAvailablePhysicalStock(book);
               const borrowed = book.dipinjam ?? 0;
               const isAvailable = available > 0;
+              const alreadyBorrowed = activeLoanIds?.has(book.id) ?? false;
+              const isBorrowing = borrowingId === book.id;
 
               return (
                 <article
@@ -208,7 +326,7 @@ export function PhysicalCatalogSection() {
                     </div>
                   </div>
 
-                  <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-3 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                  <div className="mt-3 space-y-2.5 border-t border-slate-100 pt-3 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-medium text-slate-700 dark:text-slate-300">
                         Stok: {available} / {book.stok} tersedia
@@ -228,6 +346,55 @@ export function PhysicalCatalogSection() {
                         </span>
                       )}
                     </div>
+
+                    {alreadyBorrowed ? (
+                      <Link
+                        href="/rak"
+                        prefetch={false}
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Sedang Dipinjam • Lihat di Rak
+                      </Link>
+                    ) : !isAvailable ? (
+                      <button
+                        type="button"
+                        disabled
+                        className="inline-flex w-full items-center justify-center rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-400 dark:bg-slate-800 dark:text-slate-500"
+                      >
+                        Stok Habis
+                      </button>
+                    ) : !userId ? (
+                      <Link
+                        href="/masuk"
+                        prefetch={false}
+                        className="inline-flex w-full items-center justify-center rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-300"
+                      >
+                        Masuk untuk Pinjam Buku
+                      </Link>
+                    ) : userRole === "admin" ? (
+                      <Link
+                        href="/admin"
+                        prefetch={false}
+                        className="inline-flex w-full items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                      >
+                        Catat di Sirkulasi Admin
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isBorrowing}
+                        onClick={() => handleBorrowBook(book)}
+                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+                      >
+                        {isBorrowing ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <BookCopy className="h-3.5 w-3.5" />
+                        )}
+                        {isBorrowing ? "Memproses..." : "Pinjam Buku"}
+                      </button>
+                    )}
                   </div>
                 </article>
               );

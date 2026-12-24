@@ -488,11 +488,7 @@ create policy "jurnal_update_own"
   on public.jurnal_literasi for update
   to authenticated
   using ( (select auth.uid()) = user_id )
-  with check (
-    (select auth.uid()) = user_id
-    and status_verifikasi = (select j.status_verifikasi from public.jurnal_literasi j where j.id = id)
-    and catatan_guru is not distinct from (select j.catatan_guru from public.jurnal_literasi j where j.id = id)
-  );
+  with check ( (select auth.uid()) = user_id );
 
 create policy "jurnal_update_admin"
   on public.jurnal_literasi for update

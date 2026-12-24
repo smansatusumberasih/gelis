@@ -122,7 +122,12 @@ export default function RakBukukuPage() {
         approvedJurnals: jurnalRes.count ?? 0,
       };
     },
-    { revalidateOnFocus: false, revalidateOnReconnect: false }
+    {
+      dedupingInterval: 0,
+      revalidateOnMount: true,
+      revalidateOnFocus: true,
+      revalidateOnReconnect: false,
+    }
   );
 
   async function handleRemoveBookmark(id: string) {

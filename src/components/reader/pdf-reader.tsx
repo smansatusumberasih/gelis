@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSWRConfig } from "swr";
 import {
   CheckCircle2,
   ChevronLeft,
@@ -44,6 +45,7 @@ export function PdfReader({
   onClose,
 }: PdfReaderProps) {
   const { showToast } = useToast();
+  const { mutate: globalMutate } = useSWRConfig();
   const totalHalaman = Math.max(1, totalHalamanDefault || 100);
   const [halaman, setHalaman] = useState<number>(() => {
     if (userId && !isAdmin) {
@@ -64,6 +66,7 @@ export function PdfReader({
 
   const lastSyncedPageRef = useRef<number>(initialPage);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const initialLoanSyncedRef = useRef(false);
 
   const { embedUrl, isGoogleDrive } = normalizePdfViewerUrl(pdfUrl);
   const compatUrl =
@@ -100,7 +103,7 @@ export function PdfReader({
 
       try {
         const supabase = createClient();
-        await supabase.from("progres_baca").upsert(
+        const { error } = await supabase.from("progres_baca").upsert(
           {
             user_id: userId,
             buku_id: bukuId,
@@ -112,13 +115,25 @@ export function PdfReader({
           },
           { onConflict: "user_id,buku_id" }
         );
+        if (error) {
+          throw error;
+        }
         lastSyncedPageRef.current = targetPage;
         setSyncStatus("saved");
-      } catch {
+        void globalMutate("rak-bukuku");
+      } catch (err) {
         setSyncStatus("idle");
+        if (markDone) {
+          showToast(
+            err instanceof Error
+              ? `Gagal menyimpan progres baca: ${err.message}`
+              : "Gagal menyimpan progres baca.",
+            "error"
+          );
+        }
       }
     },
-    [bukuId, isAdmin, totalHalaman, userId]
+    [bukuId, globalMutate, isAdmin, showToast, totalHalaman, userId]
   );
 
   // Simpan dulu ke localStorage setiap ganti halaman (khusus pembaca non-admin), lalu debounce sync ke Supabase (1.5 detik)
@@ -141,6 +156,13 @@ export function PdfReader({
     },
     [bukuId, isAdmin, syncToSupabase, totalHalaman, userId]
   );
+
+  // Catat sesi baca/pinjam elektronik otomatis begitu pembaca online membuka buku
+  useEffect(() => {
+    if (!userId || isAdmin || initialLoanSyncedRef.current) return;
+    initialLoanSyncedRef.current = true;
+    void syncToSupabase(halaman);
+  }, [halaman, isAdmin, syncToSupabase, userId]);
 
   // Sinkronkan progres terakhir saat komponen ditutup jika ada perubahan yang belum tersimpan
   useEffect(() => {
