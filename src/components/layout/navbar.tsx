@@ -26,7 +26,7 @@ import {
   subscribeGuestSession,
   type GuestSession,
 } from "@/lib/cache/guest-session";
-import { normalizeUserRole } from "@/lib/utils/role";
+import { isManagerRole, normalizeUserRole } from "@/lib/utils/role";
 import { useTheme } from "@/components/providers/theme-provider";
 import { useToast } from "@/components/providers/toast-provider";
 import type { Profile } from "@/types/database";
@@ -138,7 +138,7 @@ export function Navbar() {
   const navLinks = profile
     ? [
         { href: "/", label: "Katalog", icon: BookOpen },
-        ...(profile.role !== "admin"
+        ...(!isManagerRole(profile.role)
           ? [{ href: "/rak", label: "Rak Buku", icon: BookMarked }]
           : []),
         { href: "/jurnal", label: "Jurnal", icon: NotebookPen },

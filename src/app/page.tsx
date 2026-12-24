@@ -47,7 +47,7 @@ async function KatalogContent() {
           .eq("status", "tersedia")
           .gt("total_dibaca", 0)
           .order("total_dibaca", { ascending: false })
-          .limit(4),
+          .limit(5),
         supabase
           .from("jurnal_literasi")
           .select(
@@ -136,7 +136,7 @@ async function KatalogContent() {
               Berdasarkan jumlah pembaca terbanyak
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {favoriteBooks.map((book) => (
               <BookCard key={book.id} buku={book} isFavorite />
             ))}

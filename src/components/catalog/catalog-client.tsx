@@ -164,17 +164,54 @@ export function CatalogClient({
               setPage(1);
             }}
             aria-label="Filter tingkat kelas"
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700 focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="hidden rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700 focus:border-teal-600 focus:bg-white focus:outline-none sm:block dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
           >
             <option value="Semua">Semua Kelas</option>
             <option value="Kelas X">Kelas X</option>
             <option value="Kelas XI">Kelas XI</option>
             <option value="Kelas XII">Kelas XII</option>
+            <option value="Umum">Umum</option>
           </select>
         </div>
 
-        {/* Filter Kategori */}
-        <div className="mt-3 flex flex-wrap gap-2">
+        {/* Filter Kategori & Kelas Ringkas (Mobile) */}
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:hidden">
+          <select
+            value={selectedKategori}
+            onChange={(e) => {
+              setSelectedKategori(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Filter kategori buku"
+            className="w-full truncate rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            <option value="semua">Semua Kategori</option>
+            {kategoriList.map((kat) => (
+              <option key={kat.id} value={kat.id}>
+                {kat.nama}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={selectedKelas}
+            onChange={(e) => {
+              setSelectedKelas(e.target.value);
+              setPage(1);
+            }}
+            aria-label="Filter tingkat kelas"
+            className="w-full truncate rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            <option value="Semua">Semua Kelas</option>
+            <option value="Kelas X">Kelas X</option>
+            <option value="Kelas XI">Kelas XI</option>
+            <option value="Kelas XII">Kelas XII</option>
+            <option value="Umum">Umum</option>
+          </select>
+        </div>
+
+        {/* Filter Kategori (Desktop) */}
+        <div className="mt-3 hidden flex-wrap gap-2 sm:flex">
           <button
             type="button"
             onClick={() => {

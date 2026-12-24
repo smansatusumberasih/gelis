@@ -20,9 +20,9 @@ import {
   isMissingBukuFisikError,
 } from "@/lib/queries/catalog";
 import { useDebounce } from "@/lib/hooks/use-debounce";
-import { normalizeUserRole } from "@/lib/utils/role";
+import { isManagerRole, normalizeUserRole } from "@/lib/utils/role";
 import { useToast } from "@/components/providers/toast-provider";
-import type { BukuFisik, UserRole } from "@/types/database";
+import type { BukuFisik, SirkulasiStatus, UserRole } from "@/types/database";
 
 const PAGE_SIZE = 20;
 
@@ -75,22 +75,25 @@ export function PhysicalCatalogSection() {
     };
   }, []);
 
-  const { data: activeLoanIds, mutate: mutateActiveLoans } = useSWR(
+  const { data: activeLoanStatuses, mutate: mutateActiveLoans } = useSWR(
     userId ? ["my-active-physical-loans", userId] : null,
     async () => {
       const supabase = createClient();
       const { data: rows } = await supabase
         .from("sirkulasi_fisik")
-        .select("buku_fisik_id")
+        .select("buku_fisik_id, status")
         .eq("peminjam_id", userId!)
         .neq("status", "kembali")
         .not("buku_fisik_id", "is", null);
 
-      return new Set<string>(
-        (rows ?? [])
-          .map((r) => r.buku_fisik_id as string | null)
-          .filter((id): id is string => Boolean(id))
-      );
+      const statusMap = new Map<string, SirkulasiStatus>();
+      for (const r of rows ?? []) {
+        const id = r.buku_fisik_id as string | null;
+        if (id) {
+          statusMap.set(id, r.status as SirkulasiStatus);
+        }
+      }
+      return statusMap;
     },
     { dedupingInterval: 0, revalidateOnMount: true }
   );
@@ -125,16 +128,16 @@ export function PhysicalCatalogSection() {
       showToast("Silakan masuk terlebih dahulu untuk meminjam buku.", "info");
       return;
     }
-    if (userRole === "admin") {
+    if (isManagerRole(userRole)) {
       showToast(
-        "Akun admin dapat mencatat peminjaman melalui panel Sirkulasi Buku.",
+        "Akun admin/pustakawan berperan sebagai pengelola, bukan peminjam. Gunakan panel Sirkulasi Buku.",
         "info"
       );
       return;
     }
     if (
       !window.confirm(
-        `Ajukan peminjaman buku cetak "${book.judul}" selama 7 hari?`
+        `Ajukan peminjaman buku cetak "${book.judul}"?\n\nPeminjaman buku fisik harus diverifikasi terlebih dahulu secara langsung di ruang perpustakaan sekolah oleh admin atau pustakawan.`
       )
     ) {
       return;
@@ -151,7 +154,7 @@ export function PhysicalCatalogSection() {
       }
 
       showToast(
-        `Berhasil meminjam "${book.judul}". Cek status di Rak Buku.`,
+        `Pengajuan "${book.judul}" dikirim. Silakan verifikasi langsung di ruang perpustakaan sekolah.`,
         "success"
       );
       await Promise.all([
@@ -161,7 +164,7 @@ export function PhysicalCatalogSection() {
       ]);
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : "Gagal meminjam buku fisik.",
+        err instanceof Error ? err.message : "Gagal mengajukan peminjaman buku fisik.",
         "error"
       );
     } finally {
@@ -210,8 +213,9 @@ export function PhysicalCatalogSection() {
         </div>
 
         <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-          Cek ketersediaan stok buku cetak di perpustakaan sekolah, lalu tekan{" "}
-          <strong>Pinjam Buku</strong> untuk mencatat peminjaman (7 hari).
+          Berbeda dengan buku elektronik, peminjaman buku cetak harus{" "}
+          <strong>diverifikasi secara langsung di ruang perpustakaan sekolah</strong>{" "}
+          oleh admin atau pustakawan sebelum buku dapat dibawa pulang.
         </p>
       </div>
 
@@ -261,7 +265,9 @@ export function PhysicalCatalogSection() {
               const available = getAvailablePhysicalStock(book);
               const borrowed = book.dipinjam ?? 0;
               const isAvailable = available > 0;
-              const alreadyBorrowed = activeLoanIds?.has(book.id) ?? false;
+              const loanStatus = activeLoanStatuses?.get(book.id);
+              const isPendingVerification = loanStatus === "menunggu_verifikasi";
+              const alreadyBorrowed = Boolean(loanStatus);
               const isBorrowing = borrowingId === book.id;
 
               return (
@@ -351,10 +357,16 @@ export function PhysicalCatalogSection() {
                       <Link
                         href="/rak"
                         prefetch={false}
-                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300"
+                        className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${
+                          isPendingVerification
+                            ? "border-sky-200 bg-sky-50 text-sky-800 hover:bg-sky-100 dark:border-sky-800/60 dark:bg-sky-950/50 dark:text-sky-300"
+                            : "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300"
+                        }`}
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        Sedang Dipinjam • Lihat di Rak
+                        {isPendingVerification
+                          ? "Menunggu Verifikasi • Lihat di Rak"
+                          : "Sedang Dipinjam • Lihat di Rak"}
                       </Link>
                     ) : !isAvailable ? (
                       <button
@@ -372,13 +384,13 @@ export function PhysicalCatalogSection() {
                       >
                         Masuk untuk Pinjam Buku
                       </Link>
-                    ) : userRole === "admin" ? (
+                    ) : isManagerRole(userRole) ? (
                       <Link
                         href="/admin"
                         prefetch={false}
                         className="inline-flex w-full items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                       >
-                        Catat di Sirkulasi Admin
+                        Kelola di Sirkulasi Pengelola
                       </Link>
                     ) : (
                       <button
@@ -392,7 +404,7 @@ export function PhysicalCatalogSection() {
                         ) : (
                           <BookCopy className="h-3.5 w-3.5" />
                         )}
-                        {isBorrowing ? "Memproses..." : "Pinjam Buku"}
+                        {isBorrowing ? "Mengajukan..." : "Pinjam Buku"}
                       </button>
                     )}
                   </div>

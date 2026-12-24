@@ -25,7 +25,7 @@ import {
   formatTanggalIndonesia,
   normalizePdfViewerUrl,
 } from "@/lib/utils/pdf-url";
-import { normalizeUserRole } from "@/lib/utils/role";
+import { isManagerRole, normalizeUserRole } from "@/lib/utils/role";
 import { useToast } from "@/components/providers/toast-provider";
 import type { BukuDetail, JurnalLiterasi, UserRole } from "@/types/database";
 
@@ -160,7 +160,7 @@ export function BookDetailClient({
 
       const normalizedRole = normalizeUserRole(profileRes.data?.role);
       setUserRole(normalizedRole);
-      if (normalizedRole === "admin") {
+      if (isManagerRole(normalizedRole)) {
         setIsBookmarked(false);
         return;
       }
@@ -252,7 +252,7 @@ export function BookDetailClient({
     }
   }
 
-  const isAdmin = userRole === "admin";
+  const isAdmin = isManagerRole(userRole);
   const isGuest = !userId && Boolean(guestSession);
   const canRead = Boolean(userId || isGuest);
 
@@ -438,9 +438,10 @@ export function BookDetailClient({
             </div>
           ) : isAdmin ? (
             <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300">
-              Akun Administrator berperan sebagai pengelola sistem, bukan
-              pembaca. Verifikasi jurnal siswa dapat dilakukan melalui Panel
-              Admin.
+              Akun Administrator / Pustakawan berperan sebagai pengelola
+              perpustakaan, bukan pembaca atau peminjam, sehingga tidak perlu
+              mengisi jurnal literasi. Verifikasi jurnal siswa dapat dilakukan
+              melalui Panel Pengelola.
             </div>
           ) : (
             <form onSubmit={handleSubmitJurnal} className="mt-4 space-y-3.5">

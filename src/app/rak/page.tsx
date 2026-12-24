@@ -18,6 +18,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { getMasterCache, setMasterCache } from "@/lib/cache/local-master";
 import { formatTanggalIndonesia } from "@/lib/utils/pdf-url";
+import { isManagerRole } from "@/lib/utils/role";
 import type {
   InfoSekolah,
   ProgresBaca,
@@ -70,6 +71,23 @@ export default function RakBukukuPage() {
       if (!user) {
         return {
           signedIn: false,
+          isManager: false,
+          progresList: [] as ProgresBaca[],
+          physicalLoans: [] as SirkulasiFisik[],
+          approvedJurnals: 0,
+        };
+      }
+
+      const { data: prof } = await supabase
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (isManagerRole(prof?.role)) {
+        return {
+          signedIn: true,
+          isManager: true,
           progresList: [] as ProgresBaca[],
           physicalLoans: [] as SirkulasiFisik[],
           approvedJurnals: 0,
@@ -102,6 +120,7 @@ export default function RakBukukuPage() {
 
       return {
         signedIn: true,
+        isManager: false,
         progresList: (progRes.data as unknown as ProgresBaca[]) ?? [],
         physicalLoans: (fisikRes.data as unknown as SirkulasiFisik[]) ?? [],
         approvedJurnals: jurnalRes.count ?? 0,
@@ -192,6 +211,24 @@ export default function RakBukukuPage() {
             className="mt-4 inline-block rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white"
           >
             Masuk Sekarang
+          </Link>
+        </div>
+      ) : data.isManager ? (
+        <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center dark:border-slate-700 dark:bg-slate-900">
+          <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+            Akun Admin / Pustakawan berperan sebagai pengelola perpustakaan,
+            bukan pembaca atau peminjam.
+          </p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Kelola katalog, verifikasi jurnal, dan setujui peminjaman buku
+            fisik melalui Panel Pengelola.
+          </p>
+          <Link
+            href="/admin"
+            prefetch={false}
+            className="mt-4 inline-block rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white"
+          >
+            Buka Panel Pengelola
           </Link>
         </div>
       ) : (
@@ -331,12 +368,13 @@ export default function RakBukukuPage() {
                         {item.judul_buku}
                       </h2>
                       <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                        Pinjam: {formatTanggalIndonesia(item.tanggal_pinjam)} •
-                        Jatuh tempo:{" "}
-                        {formatTanggalIndonesia(item.tanggal_jatuh_tempo)}
-                        {item.perpanjangan_ke > 0
-                          ? ` (Perpanjang ${item.perpanjangan_ke}x)`
-                          : ""}
+                        {item.status === "menunggu_verifikasi"
+                          ? `Diajukan: ${formatTanggalIndonesia(item.tanggal_pinjam)} • Silakan verifikasi langsung di ruang perpustakaan sekolah`
+                          : `Pinjam: ${formatTanggalIndonesia(item.tanggal_pinjam)} • Jatuh tempo: ${formatTanggalIndonesia(item.tanggal_jatuh_tempo)}${
+                              item.perpanjangan_ke > 0
+                                ? ` (Perpanjang ${item.perpanjangan_ke}x)`
+                                : ""
+                            }`}
                       </p>
                       {item.tanggal_kembali && (
                         <p className="mt-0.5 text-[11px] text-emerald-700 dark:text-emerald-400">
@@ -349,16 +387,20 @@ export default function RakBukukuPage() {
                       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                         item.status === "kembali"
                           ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                          : item.status === "terlambat"
-                            ? "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
-                            : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                          : item.status === "menunggu_verifikasi"
+                            ? "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300"
+                            : item.status === "terlambat"
+                              ? "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
+                              : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
                       }`}
                     >
                       {item.status === "kembali"
                         ? "Sudah Kembali"
-                        : item.status === "terlambat"
-                          ? "Terlambat"
-                          : "Sedang Dipinjam"}
+                        : item.status === "menunggu_verifikasi"
+                          ? "Menunggu Verifikasi"
+                          : item.status === "terlambat"
+                            ? "Terlambat"
+                            : "Sedang Dipinjam"}
                     </span>
                   </div>
                 ))}

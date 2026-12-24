@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowRight, BookOpen } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { normalizeUserRole } from "@/lib/utils/role";
+import { isManagerRole } from "@/lib/utils/role";
 import type { ProgresBaca } from "@/types/database";
 
 export function QuickResumeBanner() {
@@ -36,7 +36,7 @@ export function QuickResumeBanner() {
       ]);
 
       if (!active) return;
-      if (normalizeUserRole(profileRes.data?.role) === "admin") {
+      if (isManagerRole(profileRes.data?.role)) {
         setRecent(null);
         return;
       }

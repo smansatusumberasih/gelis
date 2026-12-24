@@ -138,6 +138,7 @@ export function CirculationManager({
       let query = supabase
         .from("profiles")
         .select("id, nama_lengkap, nis_nip, kelas, role, avatar_url")
+        .not("role", "in", "(admin,pustakawan)")
         .order("nama_lengkap", { ascending: true })
         .limit(40);
 
@@ -322,6 +323,40 @@ export function CirculationManager({
     }
   }
 
+  async function handleApprove(item: SirkulasiFisik) {
+    if (
+      !window.confirm(
+        `Setujui peminjaman buku cetak "${item.judul_buku}" oleh ${item.nama_peminjam}?\n\nPastikan peminjam sudah terverifikasi langsung di ruang perpustakaan.`
+      )
+    ) {
+      return;
+    }
+
+    const today = new Date();
+    const due = new Date(today);
+    due.setDate(due.getDate() + 7);
+
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("sirkulasi_fisik")
+      .update({
+        status: "dipinjam",
+        tanggal_pinjam: today.toISOString().slice(0, 10),
+        tanggal_jatuh_tempo: due.toISOString().slice(0, 10),
+        catatan: "Disetujui & diverifikasi di ruang perpustakaan sekolah",
+      })
+      .eq("id", item.id);
+    if (error) {
+      showToast("Gagal menyetujui peminjaman.", "error");
+      return;
+    }
+    showToast(
+      `Peminjaman "${item.judul_buku}" disetujui dan berstatus dipinjam.`,
+      "success"
+    );
+    await Promise.all([mutate(), mutatePhysicalBookOptions()]);
+  }
+
   async function handleExtend(item: SirkulasiFisik) {
     const nextDate = new Date(item.tanggal_jatuh_tempo);
     nextDate.setDate(nextDate.getDate() + 7);
@@ -379,6 +414,9 @@ export function CirculationManager({
   const allLoans = data ?? [];
   const printLoans = allLoans.filter((item) => !item.buku_id);
   const digitalLoans = allLoans.filter((item) => Boolean(item.buku_id));
+  const pendingPrintCount = printLoans.filter(
+    (item) => item.status === "menunggu_verifikasi"
+  ).length;
   const displayedLoans = subTab === "elektronik" ? digitalLoans : printLoans;
   const isDigitalMode = subTab === "elektronik";
 
@@ -407,6 +445,11 @@ export function CirculationManager({
           >
             <BookCopy className="h-3.5 w-3.5" />
             Buku Cetak ({printLoans.length})
+            {pendingPrintCount > 0 && (
+              <span className="rounded-full bg-sky-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                {pendingPrintCount} baru
+              </span>
+            )}
           </button>
           <button
             type="button"
@@ -516,8 +559,6 @@ export function CirculationManager({
                       <option value="siswa">Siswa</option>
                       <option value="guru">Guru</option>
                       <option value="kepala_sekolah">Kepala Sekolah</option>
-                      <option value="pustakawan">Pustakawan</option>
-                      <option value="admin">Admin</option>
                     </select>
                   </div>
 
@@ -919,18 +960,34 @@ export function CirculationManager({
                   </td>
                   <td className="px-4 py-3">
                     <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                      className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                         item.status === "kembali"
                           ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                          : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                          : item.status === "menunggu_verifikasi"
+                            ? "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300"
+                            : item.status === "terlambat"
+                              ? "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
+                              : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
                       }`}
                     >
-                      {item.status}
+                      {item.status === "menunggu_verifikasi"
+                        ? "menunggu verifikasi"
+                        : item.status}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-right">
                     <div className="inline-flex items-center gap-1">
-                      {item.status !== "kembali" && (
+                      {item.status === "menunggu_verifikasi" ? (
+                        <button
+                          type="button"
+                          onClick={() => handleApprove(item)}
+                          title="Setujui peminjaman (sudah diverifikasi di perpus)"
+                          className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-teal-800"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                          Setujui
+                        </button>
+                      ) : item.status !== "kembali" ? (
                         <>
                           <button
                             type="button"
@@ -949,7 +1006,7 @@ export function CirculationManager({
                             <CheckCircle2 className="h-4 w-4" />
                           </button>
                         </>
-                      )}
+                      ) : null}
                       <button
                         type="button"
                         onClick={() => handleDelete(item.id)}

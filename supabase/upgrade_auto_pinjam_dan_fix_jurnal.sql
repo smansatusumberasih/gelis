@@ -52,8 +52,8 @@ begin
   from public.profiles
   where id = new.user_id;
 
-  -- Abaikan akun admin atau jika profil tidak ditemukan
-  if v_role is null or v_role = 'admin' then
+  -- Abaikan akun pengelola (admin / pustakawan) atau jika profil tidak ditemukan
+  if v_role is null or v_role in ('admin', 'pustakawan') then
     return new;
   end if;
 
@@ -159,7 +159,7 @@ from public.progres_baca pb
 join public.profiles p on p.id = pb.user_id
 join public.buku b on b.id = pb.buku_id
 where pb.status = 'sedang_dibaca'
-  and p.role <> 'admin'
+  and p.role not in ('admin', 'pustakawan')
   and not exists (
     select 1
     from public.sirkulasi_fisik s
@@ -170,7 +170,68 @@ where pb.status = 'sedang_dibaca'
 
 notify pgrst, 'reload schema';
 
--- 4. RPC pinjam_buku_fisik agar anggota (siswa/guru/dll.) bisa menekan tombol "Pinjam Buku" mandiri
+-- 4. Perluas status sirkulasi_fisik untuk verifikasi langsung buku fisik
+--    & perbarui trigger hitung dipinjam (hanya hitung yang sudah disetujui)
+alter table public.sirkulasi_fisik
+  drop constraint if exists sirkulasi_fisik_status_check;
+
+alter table public.sirkulasi_fisik
+  add constraint sirkulasi_fisik_status_check
+  check (status in ('menunggu_verifikasi', 'dipinjam', 'kembali', 'terlambat'));
+
+create or replace function public.sync_buku_fisik_dipinjam()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_old_id uuid;
+  v_new_id uuid;
+begin
+  if tg_op in ('UPDATE', 'DELETE') then
+    v_old_id := old.buku_fisik_id;
+  end if;
+  if tg_op in ('INSERT', 'UPDATE') then
+    v_new_id := new.buku_fisik_id;
+  end if;
+
+  if v_old_id is not null then
+    update public.buku_fisik
+    set dipinjam = (
+      select count(*)::int
+      from public.sirkulasi_fisik
+      where buku_fisik_id = v_old_id
+        and status in ('dipinjam', 'terlambat')
+    )
+    where id = v_old_id;
+  end if;
+
+  if v_new_id is not null and v_new_id is distinct from v_old_id then
+    update public.buku_fisik
+    set dipinjam = (
+      select count(*)::int
+      from public.sirkulasi_fisik
+      where buku_fisik_id = v_new_id
+        and status in ('dipinjam', 'terlambat')
+    )
+    where id = v_new_id;
+  end if;
+
+  return coalesce(new, old);
+end;
+$$;
+
+update public.buku_fisik b
+set dipinjam = coalesce((
+  select count(*)::int
+  from public.sirkulasi_fisik s
+  where s.buku_fisik_id = b.id
+    and s.status in ('dipinjam', 'terlambat')
+), 0);
+
+-- 5. RPC pinjam_buku_fisik agar anggota (siswa/guru/kepala sekolah) dapat mengajukan
+--    pinjaman buku fisik yang wajib diverifikasi langsung di ruang perpustakaan sekolah
 create or replace function public.pinjam_buku_fisik(
   p_buku_fisik_id uuid,
   p_catatan text default null
@@ -204,8 +265,8 @@ begin
     raise exception 'Profil pengguna tidak ditemukan.';
   end if;
 
-  if v_role = 'admin' then
-    raise exception 'Akun admin tidak digunakan untuk peminjaman mandiri. Gunakan panel Sirkulasi Buku.';
+  if v_role in ('admin', 'pustakawan') then
+    raise exception 'Akun admin/pustakawan berperan sebagai pengelola, bukan peminjam. Gunakan panel Sirkulasi Buku.';
   end if;
 
   select judul, stok, coalesce(dipinjam, 0)
@@ -225,7 +286,7 @@ begin
       and buku_fisik_id = p_buku_fisik_id
       and status <> 'kembali'
   ) then
-    raise exception 'Anda masih memiliki pinjaman aktif untuk buku ini.';
+    raise exception 'Anda masih memiliki pengajuan atau pinjaman aktif untuk buku ini.';
   end if;
 
   if (v_stok - v_dipinjam) <= 0 then
@@ -237,7 +298,6 @@ begin
     when v_role = 'guru' then
       case when nullif(trim(v_kelas), '') is not null then 'Guru • ' || trim(v_kelas) else 'Guru' end
     when v_role = 'kepala_sekolah' then 'Kepala Sekolah'
-    when v_role = 'pustakawan' then 'Pustakawan'
     else coalesce(nullif(trim(v_kelas), ''), initcap(replace(v_role, '_', ' ')))
   end;
 
@@ -261,30 +321,42 @@ begin
     v_label_kelas,
     current_date,
     current_date + 7,
-    'dipinjam',
-    coalesce(nullif(trim(p_catatan), ''), 'Dipinjam mandiri melalui katalog')
+    'menunggu_verifikasi',
+    coalesce(nullif(trim(p_catatan), ''), 'Menunggu verifikasi langsung di ruang perpustakaan sekolah')
   )
   returning id into v_loan_id;
 
   return jsonb_build_object(
     'ok', true,
     'id', v_loan_id,
-    'judul_buku', v_judul
+    'judul_buku', v_judul,
+    'status', 'menunggu_verifikasi'
   );
 end;
 $$;
 
 grant execute on function public.pinjam_buku_fisik(uuid, text) to authenticated;
 
--- 5. Hitung ulang jumlah pembaca (total_dibaca) saat buku dibaca pertama kali
+-- 6. Hitung ulang jumlah pembaca (total_dibaca) saat buku dibaca pertama kali
 --    MAUPUN saat dibaca ulang setelah sebelumnya berstatus 'selesai'
+--    (mengabaikan akun pengelola: admin / pustakawan)
 create or replace function public.increment_buku_total_dibaca()
 returns trigger
 language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  v_role text;
 begin
+  select role into v_role
+  from public.profiles
+  where id = new.user_id;
+
+  if v_role in ('admin', 'pustakawan') then
+    return new;
+  end if;
+
   if tg_op = 'INSERT' then
     update public.buku
     set total_dibaca = total_dibaca + 1

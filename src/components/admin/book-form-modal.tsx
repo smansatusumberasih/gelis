@@ -249,6 +249,7 @@ export function BookFormModal({
                 <option value="Kelas X">Kelas X</option>
                 <option value="Kelas XI">Kelas XI</option>
                 <option value="Kelas XII">Kelas XII</option>
+                <option value="Umum">Umum</option>
               </select>
             </div>
             <div>

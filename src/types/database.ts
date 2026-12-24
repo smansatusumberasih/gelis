@@ -132,7 +132,11 @@ export interface LeaderboardKelas {
   total_jurnal: number;
 }
 
-export type SirkulasiStatus = "dipinjam" | "kembali" | "terlambat";
+export type SirkulasiStatus =
+  | "menunggu_verifikasi"
+  | "dipinjam"
+  | "kembali"
+  | "terlambat";
 
 export interface BukuFisik {
   id: string;

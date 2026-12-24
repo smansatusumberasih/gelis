@@ -24,3 +24,12 @@ export function normalizeUserRole(raw?: string | null): UserRole | null {
   }
   return null;
 }
+
+/**
+ * Mengembalikan true jika peran merupakan pengelola (admin / pustakawan),
+ * bukan pembaca atau peminjam.
+ */
+export function isManagerRole(raw?: string | null): boolean {
+  const normalized = normalizeUserRole(raw);
+  return normalized === "admin" || normalized === "pustakawan";
+}
