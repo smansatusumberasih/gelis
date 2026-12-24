@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import useSWR from "swr";
 import {
@@ -100,6 +101,7 @@ type AdminTab =
   | "pengaturan";
 
 export default function AdminPage() {
+  const router = useRouter();
   const { showToast } = useToast();
   const [authorized, setAuthorized] = useState<boolean | null>(null);
   const [currentRole, setCurrentRole] = useState<UserRole>("pustakawan");
@@ -184,10 +186,15 @@ export default function AdminPage() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
-      if (!session?.user) {
-        setAuthorized(false);
+      if (event === "SIGNED_OUT") {
+        setAuthorized(null);
+        router.replace("/");
+      } else if (!session?.user) {
+        if (event !== "INITIAL_SESSION") {
+          setAuthorized(false);
+        }
       } else {
         checkAdmin();
       }
@@ -197,7 +204,7 @@ export default function AdminPage() {
       active = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [router]);
 
   const {
     data: bookData,
