@@ -11,6 +11,7 @@ import {
   Loader2,
   Newspaper,
   Plus,
+  RefreshCw,
   Search,
   Trash2,
   Upload,
@@ -66,6 +67,8 @@ export function MagazinesManager() {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [gdriveFolderUrl, setGdriveFolderUrl] = useState("");
+  const [syncingGdrive, setSyncingGdrive] = useState(false);
 
   const { data, isLoading, error, mutate } = useSWR(
     ["admin-majalah", page, debouncedSearch],
@@ -365,6 +368,47 @@ export function MagazinesManager() {
     }
   }
 
+  async function handleSyncGdriveFolder(e: React.FormEvent) {
+    e.preventDefault();
+    if (!gdriveFolderUrl.trim()) {
+      showToast("Tempelkan link folder Google Drive terlebih dahulu.", "error");
+      return;
+    }
+    setSyncingGdrive(true);
+    try {
+      const res = await fetch("/api/admin/majalah/sync-gdrive", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ folderUrl: gdriveFolderUrl.trim() }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        totalFound?: number;
+        inserted?: number;
+        skipped?: number;
+      };
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || "Gagal menyinkronkan folder Google Drive.");
+      }
+
+      showToast(
+        `Ditemukan ${json.totalFound ?? 0} gambar: ${json.inserted ?? 0} majalah baru ditambahkan, ${json.skipped ?? 0} sudah ada (dilewati).`,
+        "success"
+      );
+      await mutate();
+    } catch (err) {
+      showToast(
+        err instanceof Error
+          ? err.message
+          : "Gagal menyinkronkan folder Google Drive.",
+        "error"
+      );
+    } finally {
+      setSyncingGdrive(false);
+    }
+  }
+
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -437,11 +481,36 @@ export function MagazinesManager() {
 
       <p className="text-xs text-slate-500 dark:text-slate-400">
         Unggah gambar flyer otomatis dikompres ke{" "}
-        <strong>WebP (maks 1080px, kualitas 74%)</strong>. Untuk ratusan edisi
-        dari Google Drive, gunakan <strong>Template Excel</strong> +{" "}
-        <strong>Impor Excel / GDrive</strong> (link <code>/view?usp=sharing</code>{" "}
-        otomatis dikonversi agar langsung tampil &amp; hemat kuota Supabase).
+        <strong>WebP (maks 1080px, kualitas 74%)</strong>. Atau tempelkan{" "}
+        <strong>link folder Google Drive</strong> di bawah untuk mendeteksi &amp;
+        menambahkan semua file gambar otomatis dalam 1 klik.
       </p>
+
+      {/* Sinkron Otomatis 1 Klik dari Folder Google Drive */}
+      <form
+        onSubmit={handleSyncGdriveFolder}
+        className="flex flex-col gap-2.5 rounded-2xl border border-teal-200/80 bg-teal-50/40 p-3.5 sm:flex-row sm:items-center dark:border-teal-900/60 dark:bg-teal-950/20"
+      >
+        <input
+          type="text"
+          value={gdriveFolderUrl}
+          onChange={(e) => setGdriveFolderUrl(e.target.value)}
+          placeholder="Tempel link folder Google Drive (mis. https://drive.google.com/drive/folders/...)"
+          className="flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-900 focus:border-teal-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+        />
+        <button
+          type="submit"
+          disabled={syncingGdrive}
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+        >
+          {syncingGdrive ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <RefreshCw className="h-3.5 w-3.5" />
+          )}
+          {syncingGdrive ? "Mendeteksi..." : "Sinkron Folder GDrive"}
+        </button>
+      </form>
 
       {showForm && (
         <form
