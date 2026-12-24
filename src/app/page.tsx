@@ -57,7 +57,7 @@ async function BerandaContent() {
     {
       href: "/koleksi?mode=digital",
       title: "Buku Digital (E-Book)",
-      desc: "Baca koleksi buku pelajaran, sastra, dan referensi langsung dari perangkat Anda kapan saja.",
+      desc: "Baca koleksi pelajaran, sastra, dan referensi langsung dari perangkat Anda.",
       icon: BookOpen,
       cardClass:
         "border-teal-200/80 bg-teal-50/60 hover:border-teal-300 dark:border-teal-900/70 dark:bg-teal-950/30 dark:hover:border-teal-700",
@@ -67,7 +67,7 @@ async function BerandaContent() {
     {
       href: "/koleksi?mode=fisik",
       title: "Buku Cetak Perpustakaan",
-      desc: "Jelajahi daftar koleksi buku fisik yang tersedia di ruang perpustakaan sekolah.",
+      desc: "Jelajahi daftar koleksi buku fisik yang tersedia di perpustakaan sekolah.",
       icon: BookCopy,
       cardClass:
         "border-amber-200/80 bg-amber-50/60 hover:border-amber-300 dark:border-amber-900/70 dark:bg-amber-950/30 dark:hover:border-amber-700",
@@ -103,22 +103,24 @@ async function BerandaContent() {
               </span>
             </h1>
             <p className="max-w-2xl text-sm leading-relaxed text-teal-50/95 sm:text-[15px]">
-              Platform perpustakaan digital sekolah untuk mendukung Gerakan
-              Literasi Sekolah melalui akses bacaan digital, buku cetak,
-              majalah, serta jurnal resensi bagi seluruh warga sekolah.
+              Platform untuk mendukung Gerakan Literasi Sekolah melalui akses
+              bacaan digital, buku cetak, majalah, serta jurnal resensi bagi
+              seluruh warga sekolah.
             </p>
           </div>
 
           <div className="flex items-center justify-center lg:justify-end">
-            <Image
-              src="/images/hero-gelis-3d.svg"
-              alt="Ilustrasi 3D Perpustakaan Digital GELIS"
-              width={520}
-              height={360}
-              priority
-              unoptimized
-              className="h-auto w-full max-w-[340px] select-none sm:max-w-[440px] lg:max-w-[500px] lg:scale-105"
-            />
+            <div className="animate-hero-float w-full max-w-[320px] overflow-hidden rounded-2xl shadow-lg ring-1 ring-white/15 sm:max-w-[400px] lg:max-w-[460px]">
+              <Image
+                src="/images/hero-gelis-3d.jpg"
+                alt="Ilustrasi 3D guru dan siswa SMA Negeri 1 Sumberasih dalam gerakan literasi sekolah GELIS"
+                width={1200}
+                height={900}
+                priority
+                unoptimized
+                className="block h-auto w-full object-cover select-none"
+              />
+            </div>
           </div>
         </div>
         <BookMarked className="pointer-events-none absolute -right-4 -bottom-4 h-36 w-36 text-white/10 sm:h-48 sm:w-48" />
@@ -152,7 +154,7 @@ async function BerandaContent() {
                     {title}
                   </h3>
                 </div>
-                <p className="mt-2.5 flex-1 text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-slate-300">
+                <p className="mt-2.5 line-clamp-2 min-h-[2.75rem] flex-1 text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-slate-300">
                   {desc}
                 </p>
                 <span

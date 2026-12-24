@@ -233,7 +233,7 @@ export function CatalogClient({
         </div>
 
         {/* Filter Kategori (Desktop - 1 baris) */}
-        <div className="mt-3 hidden flex-nowrap items-center gap-1 overflow-x-auto pb-0.5 sm:flex">
+        <div className="scrollbar-none mt-3 hidden flex-nowrap items-center gap-1 overflow-x-auto pb-0.5 sm:flex">
           <button
             type="button"
             onClick={() => {
