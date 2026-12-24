@@ -17,6 +17,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import {
   formatTanggalIndonesia,
+  getGoogleDriveThumbnailFallbackUrl,
   normalizeGoogleDriveImageUrl,
 } from "@/lib/utils/pdf-url";
 import type { Majalah } from "@/types/database";
@@ -39,6 +40,7 @@ export function MagazineCatalogSection() {
   const [page, setPage] = useState(1);
   const [activeMagazine, setActiveMagazine] = useState<Majalah | null>(null);
   const [zoomed, setZoomed] = useState(false);
+  const [failedImages, setFailedImages] = useState<Record<string, number>>({});
 
   // Tutup pembaca majalah dengan tombol Escape
   useEffect(() => {
@@ -172,15 +174,46 @@ export function MagazineCatalogSection() {
                 className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-teal-700"
               >
                 <div className="relative aspect-[3/4] w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
-                  <Image
-                    src={normalizeGoogleDriveImageUrl(item.image_url, 600)}
-                    alt={`Majalah ${item.judul}`}
-                    fill
-                    unoptimized
-                    loading="lazy"
-                    decoding="async"
-                    className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                  />
+                  {(() => {
+                    const failStage = failedImages[item.id] ?? 0;
+                    const primarySrc = normalizeGoogleDriveImageUrl(item.image_url, 600);
+                    const fallbackSrc = getGoogleDriveThumbnailFallbackUrl(item.image_url, 600);
+                    const imgSrc =
+                      failStage === 1 && fallbackSrc ? fallbackSrc : primarySrc;
+
+                    if (failStage >= 2 || (failStage === 1 && !fallbackSrc)) {
+                      return (
+                        <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-teal-700 to-emerald-900 p-4 text-center text-white">
+                          <Newspaper className="mb-2 h-8 w-8 opacity-85" />
+                          <span className="line-clamp-3 text-xs font-semibold">
+                            {item.judul}
+                          </span>
+                          <span className="mt-1 text-[10px] text-teal-100/80">
+                            Cek izin akses gambar GDrive
+                          </span>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <Image
+                        src={imgSrc}
+                        alt={`Majalah ${item.judul}`}
+                        fill
+                        unoptimized
+                        loading="lazy"
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        onError={() =>
+                          setFailedImages((prev) => ({
+                            ...prev,
+                            [item.id]: (prev[item.id] ?? 0) + 1,
+                          }))
+                        }
+                        className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
+                    );
+                  })()}
                   {item.edisi && (
                     <span className="absolute top-2.5 left-2.5 rounded-full bg-teal-700/90 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-xs">
                       {item.edisi}
@@ -294,8 +327,20 @@ export function MagazineCatalogSection() {
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={normalizeGoogleDriveImageUrl(activeMagazine.image_url, 1400)}
+                src={
+                  (failedImages[`modal-${activeMagazine.id}`] ?? 0) === 1
+                    ? (getGoogleDriveThumbnailFallbackUrl(activeMagazine.image_url, 1400) ??
+                        normalizeGoogleDriveImageUrl(activeMagazine.image_url, 1400))
+                    : normalizeGoogleDriveImageUrl(activeMagazine.image_url, 1400)
+                }
                 alt={`Flyer ${activeMagazine.judul}`}
+                referrerPolicy="no-referrer"
+                onError={() => {
+                  const key = `modal-${activeMagazine.id}`;
+                  if ((failedImages[key] ?? 0) < 1) {
+                    setFailedImages((prev) => ({ ...prev, [key]: 1 }));
+                  }
+                }}
                 onClick={() => setZoomed((z) => !z)}
                 className={`cursor-zoom-in rounded-xl bg-white shadow-2xl transition-all ${
                   zoomed

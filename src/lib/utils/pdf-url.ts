@@ -37,7 +37,32 @@ export function normalizePdfViewerUrl(rawUrl: string): {
 }
 
 /**
- * Mengubah tautan gambar Google Drive (view/open/uc/thumbnail) menjadi URL gambar langsung
+ * Mengekstrak FILE_ID dari berbagai format tautan Google Drive.
+ */
+export function extractGoogleDriveFileId(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+
+  const fileMatch = trimmed.match(
+    /drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/
+  );
+  if (fileMatch?.[1]) return fileMatch[1];
+
+  const lh3Match = trimmed.match(
+    /lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/
+  );
+  if (lh3Match?.[1]) return lh3Match[1];
+
+  const idMatch = trimmed.match(
+    /drive\.google\.com\/(?:open|uc|thumbnail)\?.*id=([a-zA-Z0-9_-]+)/
+  );
+  if (idMatch?.[1]) return idMatch[1];
+
+  return null;
+}
+
+/**
+ * Mengubah tautan gambar Google Drive (view/open/uc/thumbnail/lh3) menjadi URL gambar langsung
  * agar dapat langsung ditampilkan pada tag <img> / <Image unoptimized>.
  */
 export function normalizeGoogleDriveImageUrl(
@@ -47,21 +72,24 @@ export function normalizeGoogleDriveImageUrl(
   const trimmed = rawUrl.trim();
   if (!trimmed) return "";
 
-  const fileMatch = trimmed.match(
-    /drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/
-  );
-  if (fileMatch?.[1]) {
-    return `https://drive.google.com/thumbnail?id=${fileMatch[1]}&sz=w${width}`;
-  }
-
-  const idMatch = trimmed.match(
-    /drive\.google\.com\/(?:open|uc|thumbnail)\?.*id=([a-zA-Z0-9_-]+)/
-  );
-  if (idMatch?.[1]) {
-    return `https://drive.google.com/thumbnail?id=${idMatch[1]}&sz=w${width}`;
+  const fileId = extractGoogleDriveFileId(trimmed);
+  if (fileId) {
+    return `https://lh3.googleusercontent.com/d/${fileId}=w${width}`;
   }
 
   return trimmed;
+}
+
+/**
+ * URL cadangan (thumbnail) jika endpoint utama lh3 diblokir oleh browser/jaringan.
+ */
+export function getGoogleDriveThumbnailFallbackUrl(
+  rawUrl: string,
+  width = 1200
+): string | null {
+  const fileId = extractGoogleDriveFileId(rawUrl);
+  if (!fileId) return null;
+  return `https://drive.google.com/thumbnail?id=${fileId}&sz=w${width}`;
 }
 
 export function formatTanggalIndonesia(isoString: string): string {

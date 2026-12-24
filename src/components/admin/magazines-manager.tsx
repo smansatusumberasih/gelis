@@ -653,6 +653,7 @@ export function MagazinesManager() {
                           unoptimized
                           loading="lazy"
                           decoding="async"
+                          referrerPolicy="no-referrer"
                           className="object-cover"
                         />
                       </div>
