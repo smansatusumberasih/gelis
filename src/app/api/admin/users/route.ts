@@ -54,37 +54,106 @@ export async function GET(request: NextRequest) {
   const to = from + pageSize - 1;
 
   const adminClient = createAdminSupabaseClient();
-  let query = adminClient
-    .from("profiles")
-    .select("id, nama_lengkap, nis_nip, kelas, role, created_at", {
-      count: "exact",
-    })
-    .order("created_at", { ascending: false })
-    .range(from, to);
+  const hasFilter =
+    Boolean(roleFilter && roleFilter !== "semua") ||
+    Boolean(kelasFilter && kelasFilter !== "semua") ||
+    Boolean(search);
 
-  if (roleFilter && roleFilter !== "semua") {
-    query = query.eq("role", roleFilter);
-  }
+  const ROLE_PRIORITY: Record<string, number> = {
+    admin: 0,
+    pustakawan: 1,
+    kepala_sekolah: 2,
+    guru: 3,
+    siswa: 3,
+  };
 
-  if (kelasFilter && kelasFilter !== "semua") {
-    query = query.eq("kelas", kelasFilter);
-  }
+  type ProfileRow = {
+    id: string;
+    nama_lengkap: string;
+    nis_nip: string | null;
+    kelas: string | null;
+    role: string;
+    created_at: string;
+  };
 
-  if (search) {
-    const clean = search.replace(/[(),%_]/g, " ").trim();
-    if (clean) {
-      query = query.or(
-        `nama_lengkap.ilike.%${clean}%,nis_nip.ilike.%${clean}%,kelas.ilike.%${clean}%`
-      );
+  const sortRows = (rows: ProfileRow[]): ProfileRow[] => {
+    return [...rows].sort((a, b) => {
+      if (!hasFilter) {
+        const pA = ROLE_PRIORITY[a.role] ?? 3;
+        const pB = ROLE_PRIORITY[b.role] ?? 3;
+        if (pA !== pB) return pA - pB;
+
+        // Untuk admin, pustakawan, dan kepala sekolah tetap urut terbaru
+        if (pA < 3) {
+          return (
+            new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+          );
+        }
+      }
+
+      return (a.nama_lengkap ?? "").localeCompare(b.nama_lengkap ?? "", "id", {
+        sensitivity: "base",
+      });
+    });
+  };
+
+  const buildBaseQuery = () => {
+    let q = adminClient
+      .from("profiles")
+      .select("id, nama_lengkap, nis_nip, kelas, role, created_at", {
+        count: "exact",
+      });
+
+    if (roleFilter && roleFilter !== "semua") {
+      q = q.eq("role", roleFilter);
     }
+
+    if (kelasFilter && kelasFilter !== "semua") {
+      q = q.eq("kelas", kelasFilter);
+    }
+
+    if (search) {
+      const clean = search.replace(/[(),%_]/g, " ").trim();
+      if (clean) {
+        q = q.or(
+          `nama_lengkap.ilike.%${clean}%,nis_nip.ilike.%${clean}%,kelas.ilike.%${clean}%`
+        );
+      }
+    }
+
+    return q.order("nama_lengkap", { ascending: true });
+  };
+
+  // Ambil seluruh data yang cocok agar urutan global A-Z lintas halaman akurat
+  // (admin, pustakawan, kepala sekolah dipisahkan di atas saat tanpa filter)
+  const chunkSize = 1000;
+  let offset = 0;
+  let allRows: ProfileRow[] = [];
+  let totalCount = 0;
+
+  while (true) {
+    const { data, count, error } = await buildBaseQuery().range(
+      offset,
+      offset + chunkSize - 1
+    );
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+    if (typeof count === "number") {
+      totalCount = count;
+    }
+    const batch = (data as ProfileRow[]) ?? [];
+    allRows = allRows.concat(batch);
+    if (batch.length < chunkSize || offset + batch.length >= totalCount) {
+      break;
+    }
+    offset += chunkSize;
   }
 
-  const { data, count, error } = await query;
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  const sorted = sortRows(allRows);
+  const items = sorted.slice(from, to + 1);
 
-  return NextResponse.json({ items: data ?? [], total: count ?? 0 });
+  return NextResponse.json({ items, total: totalCount || sorted.length });
 }
 
 interface ImportUserInput {
