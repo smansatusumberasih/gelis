@@ -53,20 +53,15 @@ async function KoleksiContent({ mode }: { mode: CatalogMode }) {
   return (
     <div className="space-y-6">
       <section className="rounded-3xl border border-slate-200 bg-white px-5 py-5 shadow-xs sm:px-7 sm:py-6 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-slate-100">
-              <BookOpen className="h-6 w-6 text-teal-700 dark:text-teal-400" />
-              Koleksi Buku
-            </h1>
-            <p className="mt-1 text-xs text-slate-500 sm:text-sm dark:text-slate-400">
-              Temukan buku digital, buku cetak perpustakaan, dan majalah sekolah
-              SMA Negeri 1 Sumberasih.
-            </p>
-          </div>
-          <div className="text-xs font-medium text-teal-700 dark:text-teal-400">
-            {initialTotal} koleksi digital tersedia
-          </div>
+        <div>
+          <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-slate-100">
+            <BookOpen className="h-6 w-6 text-teal-700 dark:text-teal-400" />
+            Koleksi Buku
+          </h1>
+          <p className="mt-1 text-xs text-slate-500 sm:text-sm dark:text-slate-400">
+            Temukan buku digital, buku cetak perpustakaan, dan majalah sekolah
+            SMA Negeri 1 Sumberasih.
+          </p>
         </div>
       </section>
 

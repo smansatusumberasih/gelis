@@ -232,15 +232,15 @@ export function CatalogClient({
           </select>
         </div>
 
-        {/* Filter Kategori (Desktop) */}
-        <div className="mt-3 hidden flex-wrap gap-2 sm:flex">
+        {/* Filter Kategori (Desktop - 1 baris) */}
+        <div className="mt-3 hidden flex-nowrap items-center gap-1 overflow-x-auto pb-0.5 sm:flex">
           <button
             type="button"
             onClick={() => {
               setSelectedKategori("semua");
               setPage(1);
             }}
-              className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+            className={`shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-[9.5px] font-medium tracking-tight transition-colors ${
               selectedKategori === "semua"
                 ? "bg-teal-700 text-white"
                 : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
@@ -256,7 +256,7 @@ export function CatalogClient({
                 setSelectedKategori(kat.id);
                 setPage(1);
               }}
-              className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-[9.5px] font-medium tracking-tight transition-colors ${
                 selectedKategori === kat.id
                   ? "bg-teal-700 text-white"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"

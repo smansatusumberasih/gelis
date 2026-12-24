@@ -89,9 +89,9 @@ async function BerandaContent() {
   return (
     <div className="space-y-8">
       {/* Hero Beranda Responsif */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-teal-800 via-teal-700 to-emerald-800 px-5 py-7 text-white shadow-sm sm:px-8 sm:py-9">
-        <div className="relative z-10 grid gap-6 lg:grid-cols-[1.25fr_1fr] lg:items-center">
-          <div className="space-y-4">
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-teal-800 via-teal-700 to-emerald-800 px-5 py-6 text-white shadow-sm sm:px-8 sm:py-7">
+        <div className="relative z-10 grid gap-5 lg:grid-cols-[1.12fr_1fr] lg:items-center lg:gap-8">
+          <div className="space-y-3.5">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-teal-50">
               <Compass className="h-3.5 w-3.5 text-amber-300" />
               Gerakan Literasi Sekolah (GLS)
@@ -102,10 +102,10 @@ async function BerandaContent() {
                 SMA Negeri 1 Sumberasih
               </span>
             </h1>
-            <p className="max-w-xl text-sm leading-relaxed text-teal-50/95 sm:text-base">
-              Platform perpustakaan digital untuk mendukung Gerakan Literasi
-              Sekolah dengan memudahkan akses koleksi bacaan dan berbagi resensi
-              bagi seluruh warga sekolah.
+            <p className="max-w-2xl text-sm leading-relaxed text-teal-50/95 sm:text-[15px]">
+              Platform perpustakaan digital sekolah untuk mendukung Gerakan
+              Literasi Sekolah melalui akses bacaan digital, buku cetak,
+              majalah, serta jurnal resensi bagi seluruh warga sekolah.
             </p>
           </div>
 
@@ -113,11 +113,11 @@ async function BerandaContent() {
             <Image
               src="/images/hero-gelis-3d.svg"
               alt="Ilustrasi 3D Perpustakaan Digital GELIS"
-              width={460}
-              height={320}
+              width={520}
+              height={360}
               priority
               unoptimized
-              className="h-auto w-full max-w-[300px] select-none sm:max-w-[360px] lg:max-w-[400px]"
+              className="h-auto w-full max-w-[340px] select-none sm:max-w-[440px] lg:max-w-[500px] lg:scale-105"
             />
           </div>
         </div>
@@ -140,21 +140,23 @@ async function BerandaContent() {
                 key={href}
                 href={href}
                 prefetch={false}
-                className={`group flex flex-col rounded-2xl border p-5 transition-all hover:-translate-y-0.5 hover:shadow-sm ${cardClass}`}
+                className={`group flex flex-col rounded-2xl border p-4 transition-all hover:-translate-y-0.5 hover:shadow-sm ${cardClass}`}
               >
-                <div
-                  className={`mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl ${iconWrapClass}`}
-                >
-                  <Icon className="h-5 w-5" />
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${iconWrapClass}`}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <h3 className="text-base font-bold leading-snug text-slate-900 dark:text-slate-100">
+                    {title}
+                  </h3>
                 </div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                  {title}
-                </h3>
-                <p className="mt-1.5 flex-1 text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-slate-300">
+                <p className="mt-2.5 flex-1 text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-slate-300">
                   {desc}
                 </p>
                 <span
-                  className={`mt-4 inline-flex items-center gap-1 text-xs font-semibold ${linkClass}`}
+                  className={`mt-3 inline-flex items-center gap-1 text-xs font-semibold ${linkClass}`}
                 >
                   Buka Koleksi
                   <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
