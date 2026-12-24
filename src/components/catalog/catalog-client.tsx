@@ -114,45 +114,43 @@ export function CatalogClient({
 
   return (
     <section className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-xl bg-slate-200/70 p-1 text-xs font-semibold dark:bg-slate-800">
-          <button
-            type="button"
-            onClick={() => setCatalogMode("digital")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 transition-colors ${
-              catalogMode === "digital"
-                ? "bg-white text-teal-800 shadow-xs dark:bg-slate-900 dark:text-teal-400"
-                : "text-slate-600 dark:text-slate-300"
-            }`}
-          >
-            <BookOpen className="h-3.5 w-3.5" />
-            Buku Digital
-          </button>
-          <button
-            type="button"
-            onClick={() => setCatalogMode("fisik")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 transition-colors ${
-              catalogMode === "fisik"
-                ? "bg-white text-teal-800 shadow-xs dark:bg-slate-900 dark:text-teal-400"
-                : "text-slate-600 dark:text-slate-300"
-            }`}
-          >
-            <BookCopy className="h-3.5 w-3.5" />
-            Buku Cetak
-          </button>
-          <button
-            type="button"
-            onClick={() => setCatalogMode("majalah")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 transition-colors ${
-              catalogMode === "majalah"
-                ? "bg-white text-teal-800 shadow-xs dark:bg-slate-900 dark:text-teal-400"
-                : "text-slate-600 dark:text-slate-300"
-            }`}
-          >
-            <Newspaper className="h-3.5 w-3.5" />
-            Majalah
-          </button>
-        </div>
+      <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+        <button
+          type="button"
+          onClick={() => setCatalogMode("digital")}
+          className={`inline-flex items-center justify-center gap-1.5 rounded-2xl border px-3 py-2.5 text-xs font-bold transition-all sm:gap-2 sm:px-5 sm:py-3 sm:text-sm ${
+            catalogMode === "digital"
+              ? "border-teal-700 bg-teal-700 text-white shadow-md shadow-teal-700/25 ring-2 ring-teal-700/20 dark:border-teal-500 dark:bg-teal-600 dark:ring-teal-500/30"
+              : "border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100 dark:border-teal-800/80 dark:bg-teal-950/50 dark:text-teal-300 dark:hover:bg-teal-900/60"
+          }`}
+        >
+          <BookOpen className="h-4 w-4 shrink-0" />
+          <span className="truncate">Buku Digital</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setCatalogMode("fisik")}
+          className={`inline-flex items-center justify-center gap-1.5 rounded-2xl border px-3 py-2.5 text-xs font-bold transition-all sm:gap-2 sm:px-5 sm:py-3 sm:text-sm ${
+            catalogMode === "fisik"
+              ? "border-amber-600 bg-amber-600 text-white shadow-md shadow-amber-600/25 ring-2 ring-amber-600/20 dark:border-amber-500 dark:bg-amber-600 dark:ring-amber-500/30"
+              : "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800/80 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-900/60"
+          }`}
+        >
+          <BookCopy className="h-4 w-4 shrink-0" />
+          <span className="truncate">Buku Cetak</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setCatalogMode("majalah")}
+          className={`inline-flex items-center justify-center gap-1.5 rounded-2xl border px-3 py-2.5 text-xs font-bold transition-all sm:gap-2 sm:px-5 sm:py-3 sm:text-sm ${
+            catalogMode === "majalah"
+              ? "border-indigo-600 bg-indigo-600 text-white shadow-md shadow-indigo-600/25 ring-2 ring-indigo-600/20 dark:border-indigo-500 dark:bg-indigo-600 dark:ring-indigo-500/30"
+              : "border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 dark:border-indigo-800/80 dark:bg-indigo-950/50 dark:text-indigo-300 dark:hover:bg-indigo-900/60"
+          }`}
+        >
+          <Newspaper className="h-4 w-4 shrink-0" />
+          <span className="truncate">Majalah</span>
+        </button>
       </div>
 
       {catalogMode === "fisik" ? (

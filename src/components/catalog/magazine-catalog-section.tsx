@@ -115,11 +115,6 @@ export function MagazineCatalogSection() {
             className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-4 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           />
         </div>
-        <p className="mt-2.5 text-xs text-slate-500 dark:text-slate-400">
-          Koleksi majalah &amp; buletin sekolah terbuka untuk umum —{" "}
-          <strong>langsung baca tanpa perlu login</strong>. Klik gambar untuk
-          memperbesar.
-        </p>
       </div>
 
       {isLoading ? (

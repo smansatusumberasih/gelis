@@ -211,12 +211,6 @@ export function PhysicalCatalogSection() {
             <option value="tersedia">Hanya yang Tersedia</option>
           </select>
         </div>
-
-        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-          Berbeda dengan buku digital, peminjaman buku cetak harus{" "}
-          <strong>diverifikasi secara langsung di ruang perpustakaan sekolah</strong>{" "}
-          oleh admin atau pustakawan sebelum buku dapat dibawa pulang.
-        </p>
       </div>
 
       {isLoading ? (
