@@ -130,9 +130,6 @@ body {
   .group:active .book-pages {
     transform: none;
   }
-  .animate-hero-float {
-    animation: none;
-  }
 }
 
 /* Sembunyikan scrollbar horizontal agar baris filter kategori tetap rapi */
@@ -143,20 +140,4 @@ body {
 
 .scrollbar-none::-webkit-scrollbar {
   display: none;
-}
-
-/* Animasi floating halus untuk ilustrasi 3D di hero beranda */
-@keyframes hero-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
-.animate-hero-float {
-  animation: hero-float 4.5s ease-in-out infinite;
-  will-change: transform;
 }

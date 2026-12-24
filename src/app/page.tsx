@@ -109,18 +109,16 @@ async function BerandaContent() {
             </p>
           </div>
 
-          <div className="flex items-center justify-center lg:justify-end">
-            <div className="animate-hero-float w-full max-w-[320px] overflow-hidden rounded-2xl shadow-lg ring-1 ring-white/15 sm:max-w-[400px] lg:max-w-[460px]">
-              <Image
-                src="/images/hero-gelis-3d.jpg"
-                alt="Ilustrasi 3D guru dan siswa SMA Negeri 1 Sumberasih dalam gerakan literasi sekolah GELIS"
-                width={1200}
-                height={900}
-                priority
-                unoptimized
-                className="block h-auto w-full object-cover select-none"
-              />
-            </div>
+          <div className="flex items-end justify-center lg:justify-end">
+            <Image
+              src="/images/hero-gelis-3d.png"
+              alt="Ilustrasi 3D guru dan siswa SMA Negeri 1 Sumberasih berdiskusi di meja bundar dengan laptop, tablet, ponsel, dan buku cetak"
+              width={905}
+              height={526}
+              priority
+              unoptimized
+              className="block h-auto w-full max-w-[360px] select-none sm:max-w-[460px] lg:max-w-[520px]"
+            />
           </div>
         </div>
         <BookMarked className="pointer-events-none absolute -right-4 -bottom-4 h-36 w-36 text-white/10 sm:h-48 sm:w-48" />
