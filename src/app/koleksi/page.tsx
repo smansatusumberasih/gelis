@@ -9,7 +9,6 @@ import type { BukuKatalogItem, Kategori } from "@/types/database";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Koleksi Buku",
   description:
     "Jelajahi koleksi buku digital (e-book), buku cetak, dan majalah sekolah GELIS SMA Negeri 1 Sumberasih.",
 };
